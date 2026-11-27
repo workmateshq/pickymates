@@ -1,18 +1,16 @@
 (() => {
-  const net = window.DecimatesNet.createNet();
-  const Engine = window.DecimatesEngine;
-  const Prompts = window.DecimatesPrompts;
+  const net = window.PickymatesNet.createNet();
+  const Engine = window.PickymatesEngine;
+  const Audio = window.PickymatesAudio;
+  const Camera = window.PickymatesCamera;
   const PARAMS = new URLSearchParams(location.search);
   const DEBUG = PARAMS.has('debug');
-  // ?debug&write=N shortens the write timer; ?debug&nointro skips the intro; ?debug&min=N needs N players
-  // to start; ?debug&comic=1 (or 0) forces (or rules out) the comic final.
-  const DEBUG_WRITE = DEBUG && PARAMS.has('write') ? Number(PARAMS.get('write')) || undefined : undefined;
+  // ?debug&lockin=N shortens the lock-in timer; ?debug&nointro skips the intro; ?debug&min=N needs N players to start.
   const startOptions = () => {
     const o = {};
-    if (DEBUG_WRITE) o.writeSeconds = DEBUG_WRITE;
+    if (DEBUG && PARAMS.has('lockin')) o.lockinSeconds = Number(PARAMS.get('lockin')) || undefined;
     if (DEBUG && PARAMS.has('nointro')) o.intro = false;
     if (DEBUG && PARAMS.has('min')) o.minPlayers = Number(PARAMS.get('min')) || 1;
-    if (DEBUG && PARAMS.has('comic')) o.comicFinal = PARAMS.get('comic') !== '0';
     return Object.keys(o).length ? o : undefined;
   };
   const MIN_PLAYERS = DEBUG && PARAMS.has('min') ? Number(PARAMS.get('min')) || 1 : Engine.MIN_PLAYERS;
@@ -20,11 +18,18 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const play = (name, ...args) => Audio.play(name, ...args);
+  // Screen readers hear phase changes and results.
+  function announce(text) {
+    const live = $('live');
+    live.textContent = '';
+    setTimeout(() => { live.textContent = text; }, 60);
+  }
 
   const state = {
     playerId: null,
     hostId: null,
-    linkRoom: false, // entered via a link like /decimates/mate: no room code UI
+    linkRoom: false, // entered via a link like /pickymates/mate: no room code UI
     lobby: { players: [], crowd: [], started: false },
     game: null, // { order, totals }
     phase: null, // the latest phase payload from the host
@@ -32,258 +37,7 @@
     away: false, // pressed Home mid-game: still in the room, not watching
   };
 
-  // ---------- Sound ----------
-  // One AudioContext: sound effects through the sfx gain (no music for now).
-  let ac = null;
-  let sfxGain = null;
-  const soundPrefs = (() => {
-    const read = (k) => { try { return localStorage.getItem(`decimates-${k}`) !== 'off'; } catch { return true; } };
-    return { sfx: read('sfx') };
-  })();
-
-  function getAudioCtx() {
-    if (!ac) {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return null;
-      ac = new Ctx({ latencyHint: 'interactive' });
-      const comp = ac.createDynamicsCompressor();
-      comp.threshold.value = -10;
-      comp.ratio.value = 4;
-      comp.connect(ac.destination);
-      sfxGain = ac.createGain();
-      sfxGain.connect(comp);
-      applySoundPrefs();
-    }
-    if (ac.state === 'suspended') ac.resume().catch(() => {});
-    return ac;
-  }
-  // Browsers only allow audio after a user gesture.
-  ['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, () => { if (!ac || ac.state !== 'running') getAudioCtx(); }, true));
-
-  function env(t, peak, attack, decay, dest = sfxGain) {
-    const g = ac.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(peak, t + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
-    g.connect(dest);
-    return g;
-  }
-  function tone(t, type, f0, f1, dur, peak, attack = 0.005, dest = sfxGain) {
-    const o = ac.createOscillator();
-    o.type = type;
-    o.frequency.setValueAtTime(f0, t);
-    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-    o.connect(env(t, peak, attack, dur, dest));
-    o.start(t);
-    o.stop(t + attack + dur + 0.05);
-    return o;
-  }
-  let noiseBuf = null;
-  function noiseSource() {
-    if (!noiseBuf) {
-      noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
-      const d = noiseBuf.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    }
-    const src = ac.createBufferSource();
-    src.buffer = noiseBuf;
-    return src;
-  }
-  function noise(t, dur, type, freq, peak, q = 1, dest = sfxGain) {
-    const src = noiseSource();
-    const f = ac.createBiquadFilter();
-    f.type = type;
-    f.frequency.value = freq;
-    f.Q.value = q;
-    src.connect(f).connect(env(t, peak, 0.003, dur, dest));
-    src.start(t, Math.random() * 0.5);
-    src.stop(t + dur + 0.05);
-  }
-
-  // Recorded sounds (public/sound/), fetched and decoded once you're in a room.
-  const samples = {}; // name -> AudioBuffer
-  const sampleLoads = {};
-  function loadSample(name) {
-    const a = getAudioCtx();
-    if (!a) return Promise.resolve(null);
-    if (!sampleLoads[name]) {
-      sampleLoads[name] = fetch(`sound/${name}.mp3`)
-        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
-        .then((ab) => new Promise((res, rej) => a.decodeAudioData(ab, res, rej)))
-        .then((b) => { samples[name] = b; return b; })
-        .catch(() => { delete sampleLoads[name]; return null; });
-    }
-    return sampleLoads[name];
-  }
-  function playSample(name, gain = 1) {
-    const buf = samples[name];
-    if (!buf) return false;
-    const src = ac.createBufferSource();
-    src.buffer = buf;
-    const g = ac.createGain();
-    g.gain.value = gain;
-    src.connect(g).connect(sfxGain);
-    src.start();
-    return true;
-  }
-
-  // Cartoon sound effects, synthesised (the explosion is a recording).
-  const sfx = {
-    uiHover() { tone(ac.currentTime, 'sine', 1900, 1600, 0.035, 0.05, 0.002); },
-    uiClick() {
-      const t = ac.currentTime;
-      tone(t, 'triangle', 520, 880, 0.07, 0.18, 0.002);
-      noise(t, 0.02, 'highpass', 3000, 0.06, 0.7);
-    },
-    // Slide whistle up: the prompt arrives.
-    whistle() { tone(ac.currentTime, 'sine', 500, 1900, 0.45, 0.16, 0.02); },
-    // A springy boing: the Stock joke button.
-    boing() {
-      const t = ac.currentTime;
-      const o = ac.createOscillator();
-      o.type = 'triangle';
-      o.frequency.setValueAtTime(180, t);
-      for (let i = 1; i <= 8; i++) o.frequency.linearRampToValueAtTime(180 + (i % 2 ? 160 : 40) * (1 - i / 9), t + i * 0.04);
-      o.connect(env(t, 0.25, 0.005, 0.4));
-      o.start(t);
-      o.stop(t + 0.5);
-    },
-    pop() { tone(ac.currentTime, 'sine', 900, 300, 0.08, 0.2, 0.002); },
-    // A goofy cartoon "bloop" when an answer appears: a quick upward pitch flick like a cork, with a soft click. Kept quiet.
-    bloop() {
-      const t = ac.currentTime;
-      const o = ac.createOscillator();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(260, t);
-      o.frequency.exponentialRampToValueAtTime(1100, t + 0.07);
-      o.frequency.exponentialRampToValueAtTime(700, t + 0.12);
-      const g = ac.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.13, t + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-      o.connect(g).connect(sfxGain);
-      o.start(t);
-      o.stop(t + 0.18);
-      noise(t, 0.012, 'bandpass', 3200, 0.05, 1.2);
-    },
-    submit() {
-      const t = ac.currentTime;
-      [0, 4, 7, 12].forEach((s, i) => tone(t + i * 0.06, 'square', 523 * 2 ** (s / 12), 523 * 2 ** (s / 12), 0.09, 0.07));
-    },
-    // Write-phase panic ticker: a clock tick, louder and higher in the last 3 seconds.
-    tick(fast) {
-      const t = ac.currentTime;
-      tone(t, 'square', fast ? 1800 : 1300, fast ? 1800 : 1300, 0.025, fast ? 0.12 : 0.07, 0.001);
-      noise(t, 0.02, 'highpass', 5000, fast ? 0.12 : 0.07, 0.7);
-    },
-    // KA-BOOM: sound/explosion.mp3 (or, until it's loaded, a noisy thump with a falling sub, then crackle).
-    boom() {
-      if (playSample('explosion', 1)) return;
-      const t = ac.currentTime;
-      tone(t, 'sine', 140, 30, 1.2, 0.9, 0.003);
-      noise(t, 1.6, 'lowpass', 900, 0.9, 0.7);
-      noise(t, 0.5, 'bandpass', 2200, 0.35, 0.6);
-      for (let i = 0; i < 16; i++) noise(t + 0.2 + Math.random() * 1.2, 0.04, 'highpass', 2500, 0.15 * Math.random(), 1);
-    },
-    // A sad fizzle: the losing fuse goes out.
-    fizzle() {
-      const t = ac.currentTime;
-      noise(t, 0.6, 'highpass', 4000, 0.12, 0.5);
-      tone(t + 0.3, 'sine', 400, 120, 0.4, 0.08, 0.01);
-    },
-    // Game-show fanfare: a rising run into a held chord with sparkle on top.
-    win() {
-      const t0 = ac.currentTime + 0.02;
-      const note = (t, freq, len, peak) => {
-        const g = ac.createGain();
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(peak, t + 0.015);
-        g.gain.setValueAtTime(peak, t + len * 0.6);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-        const f = ac.createBiquadFilter();
-        f.type = 'lowpass';
-        f.frequency.value = 3200;
-        f.connect(g).connect(sfxGain);
-        [-6, 6].forEach((cents) => {
-          const o = ac.createOscillator();
-          o.type = 'sawtooth';
-          o.frequency.value = freq;
-          o.detune.value = cents;
-          o.connect(f);
-          o.start(t);
-          o.stop(t + len + 0.05);
-        });
-      };
-      [392, 523.25, 659.25, 783.99].forEach((fr, i) => note(t0 + i * 0.11, fr, 0.14, 0.07));
-      const hold = t0 + 0.46;
-      [523.25, 659.25, 783.99, 1046.5].forEach((fr) => note(hold, fr, 1.3, 0.05));
-      [2093, 2637, 3136, 4186].forEach((fr, i) => tone(hold + 0.05 + i * 0.07, 'sine', fr, fr, 0.5, 0.05));
-    },
-  };
-  function playSfx(name, ...args) {
-    if (!ac || ac.state !== 'running') return;
-    sfx[name](...args);
-  }
-
-  // A lit fuse: a bright, fluttering hiss with random crackles and spits, getting louder as it burns down.
-  // Returns a stop function.
-  function fuseHiss(seconds) {
-    if (!ac || ac.state !== 'running') return () => {};
-    const t = ac.currentTime;
-    const out = ac.createGain();
-    out.gain.setValueAtTime(0.0001, t);
-    out.gain.linearRampToValueAtTime(0.025, t + 0.2);
-    out.gain.linearRampToValueAtTime(0.045, t + Math.max(0.4, seconds));
-    out.connect(sfxGain);
-    // The hiss: white noise, high-passed, with a sizzly peak.
-    const src = noiseSource();
-    src.loop = true;
-    const hp = ac.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = 2600;
-    const peak = ac.createBiquadFilter();
-    peak.type = 'peaking';
-    peak.frequency.value = 6500;
-    peak.Q.value = 0.8;
-    peak.gain.value = 9;
-    // Flutter: two out-of-step wobbles on the level, so it sputters rather than drones.
-    const wob = ac.createGain();
-    wob.gain.value = 0.65;
-    const lfos = [[11, 0.22], [17.3, 0.14]].map(([hz, depth]) => {
-      const o = ac.createOscillator();
-      o.frequency.value = hz;
-      const d = ac.createGain();
-      d.gain.value = depth;
-      o.connect(d).connect(wob.gain);
-      o.start(t);
-      return o;
-    });
-    src.connect(hp).connect(peak).connect(wob).connect(out);
-    src.start(t, Math.random());
-    // Crackles: little bursts of spark.
-    const crackle = setInterval(() => {
-      if (ac.state !== 'running') return;
-      const n = ac.currentTime;
-      const count = 1 + Math.floor(Math.random() * 3);
-      for (let i = 0; i < count; i++) {
-        noise(n + Math.random() * 0.09, 0.004 + Math.random() * 0.012, 'highpass', 2500 + Math.random() * 4000, 0.3 + Math.random() * 0.5, 0.7, out);
-      }
-    }, 90);
-    let stopped = false;
-    return () => {
-      if (stopped) return;
-      stopped = true;
-      clearInterval(crackle);
-      const n = ac.currentTime;
-      out.gain.cancelScheduledValues(n);
-      out.gain.setValueAtTime(out.gain.value, n);
-      out.gain.linearRampToValueAtTime(0.0001, n + 0.12);
-      try { src.stop(n + 0.15); } catch { /* done */ }
-      lfos.forEach((o) => { try { o.stop(n + 0.15); } catch { /* done */ } });
-    };
-  }
-
-  // ---------- The announcer (speechSynthesis): reads the prompts ----------
+  // ---------- The announcer (speechSynthesis): reads the statements ----------
   let voices = [];
   const loadVoices = () => { if (window.speechSynthesis) voices = window.speechSynthesis.getVoices() || []; };
   if (window.speechSynthesis) {
@@ -313,7 +67,7 @@
   // Lines queue up; cancel() clears them. Only with sound effects on.
   function say(text, { rate = 1.05, pitch = 1, cancel = false } = {}) {
     const synth = window.speechSynthesis;
-    if (!synth || !soundPrefs.sfx || !text) return;
+    if (!synth || Audio.muted || !text) return;
     if (cancel) synth.cancel();
     // Blanks ("___") are read out as "blank".
     const u = new SpeechSynthesisUtterance(text.replace(/_{2,}/g, ' blank '));
@@ -328,26 +82,78 @@
   }
   const hush = () => { if (window.speechSynthesis) window.speechSynthesis.cancel(); };
 
-  // ---------- Sound effects on/off ----------
+
+  // ---------- Sound effects and voice on/off ----------
   function applySoundPrefs() {
-    if (sfxGain) sfxGain.gain.value = soundPrefs.sfx ? 0.8 : 0;
-    if (!soundPrefs.sfx) hush();
-    [['sfx-toggle', soundPrefs.sfx, 'Sound effects and voice']].forEach(([id, on, label]) => {
-      const btn = $(id);
-      btn.setAttribute('aria-pressed', String(on));
-      btn.classList.toggle('off', !on);
-      btn.title = `${label} ${on ? 'on' : 'off'} (click to turn ${on ? 'off' : 'on'})`;
-    });
+    const on = !Audio.muted;
+    const btn = $('sfx-toggle');
+    btn.setAttribute('aria-pressed', String(on));
+    btn.classList.toggle('off', !on);
+    btn.title = `Sound effects and voice ${on ? 'on' : 'off'} (click to turn ${on ? 'off' : 'on'})`;
   }
-  [['sfx-toggle', 'sfx']].forEach(([id, key]) => {
-    $(id).addEventListener('click', (e) => {
-      soundPrefs[key] = !soundPrefs[key];
-      try { localStorage.setItem(`decimates-${key}`, soundPrefs[key] ? 'on' : 'off'); } catch { /* private mode */ }
-      applySoundPrefs();
-      if (e.detail) e.currentTarget.blur();
-    });
+  $('sfx-toggle').addEventListener('click', (e) => {
+    Audio.setMuted(!Audio.muted);
+    applySoundPrefs();
+    if (e.detail) e.currentTarget.blur();
   });
   applySoundPrefs();
+
+  // ---------- Camera: your live face while you pick, and the headshot at the buzzer ----------
+  const CAM_KEY = 'pickymates-camera';
+  let camWanted = true;
+  try { camWanted = localStorage.getItem(CAM_KEY) !== 'off'; } catch { /* private mode */ }
+  const CAM_TEXT = {
+    off: 'Your camera snaps your reaction at the buzzer each round. Only that one photo is shared.',
+    starting: 'Starting your camera...',
+    live: "Looking good. At the buzzer, this face goes on the scale.",
+    plain: "Looking good. At the buzzer, this face goes on the scale.",
+    blocked: "Camera blocked, so you'll play as your avatar. Allow the camera in your browser's address bar to use your face.",
+    none: "No camera found, so you'll play as your avatar.",
+  };
+  function renderCam() {
+    const s = Camera.status;
+    const shown = s === 'off' && !camWanted ? 'Camera off: you play as your avatar.' : CAM_TEXT[s] || '';
+    $('cam-status').textContent = shown;
+    $('cam-face').classList.toggle('live', Camera.on);
+    $('cam-btn').hidden = Camera.on || s === 'starting';
+    $('cam-btn').textContent = s === 'blocked' || s === 'none' ? 'Try again' : 'Turn camera on';
+    const m = me();
+    $('cam-face').style.setProperty('--pc', m ? m.color : '');
+    const name = (m && m.name) || savedName() || 'Player';
+    if ($('cam-fallback').dataset.name !== name) {
+      $('cam-fallback').dataset.name = name;
+      $('cam-fallback').innerHTML = avatarImg(name);
+    }
+    const t = $('cam-toggle');
+    t.classList.toggle('off', !Camera.on);
+    t.setAttribute('aria-pressed', String(Camera.on));
+    t.title = `Camera ${Camera.on ? 'on' : 'off'} (click to turn ${Camera.on ? 'off' : 'on'})`;
+  }
+  async function startCamera() {
+    camWanted = true;
+    try { localStorage.setItem(CAM_KEY, 'on'); } catch { /* private mode */ }
+    const p = Camera.start();
+    renderCam();
+    await p;
+    renderCam();
+  }
+  function stopCamera() {
+    camWanted = false;
+    try { localStorage.setItem(CAM_KEY, 'off'); } catch { /* private mode */ }
+    Camera.stop();
+    renderCam();
+  }
+  $('cam-btn').addEventListener('click', startCamera);
+  $('cam-toggle').addEventListener('click', (e) => {
+    if (Camera.on) stopCamera();
+    else startCamera();
+    if (e.detail) e.currentTarget.blur();
+  });
+  // The lobby preview runs while the lobby is on screen.
+  (function previewLoop() {
+    requestAnimationFrame(previewLoop);
+    if ($('room-view').style.display === 'block' && $('lobby-card').style.display !== 'none') Camera.drawPreview($('lobby-cam'));
+  })();
 
   // ---------- Avatars ----------
   // DiceBear's "Initial Face" (CC0, https://www.dicebear.com/styles/initial-face/), seeded by name so everyone
@@ -360,90 +166,6 @@
     void el.offsetWidth;
     el.classList.add(cls);
   }
-
-  // A bundle of "dynamite" that's really four hot dog sausages (the joke), tied with two loops of rope, and a
-  // fuse poking out of one of them. The joke's label sits between the sausages and the ropes
-  // (dynamiteRopes is drawn over it).
-  const INK = '#1d1410';
-  // [left end x, centre y]; every sausage is the same length and thickness.
-  const DYN_LENGTH = 250;
-  // Top and bottom line up; the middle pair sits a little left (behind) and a little right (in front).
-  const DYN_STICKS = [[124, 64], [124, 170], [96, 112], [140, 126]].map(([x0, cy]) => [x0, cy, x0 + DYN_LENGTH]);
-  const DYN_FUSE = 'M16 62 C 30 46, 46 84, 60 92 S 76 108, 86 112';
-  const SAUSAGE_LINE = '#6b2414';
-  function dynStick([x0, cy, x1], r = 30, e = 24) {
-    // A sausage: a capsule with plump rounded ends, a glossy sheen on top and a shadow underneath.
-    return `<path d="M${x0} ${cy - r}H${x1}A${e} ${r} 0 0 1 ${x1} ${cy + r}H${x0}A${e} ${r} 0 0 1 ${x0} ${cy - r}Z" fill="#bb5a3c" stroke="${SAUSAGE_LINE}" stroke-width="2.6"/>
-      <path d="M${x0 + 2} ${cy + r * 0.6}Q${(x0 + x1) / 2} ${cy + r * 0.74} ${x1 - 2} ${cy + r * 0.6}" fill="none" stroke="#a24a30" stroke-width="7" stroke-linecap="round"/>
-      <path d="M${x0 + 4} ${cy - r * 0.55}Q${(x0 + x1) / 2} ${cy - r * 0.72} ${x1 - 4} ${cy - r * 0.55}" fill="none" stroke="#e08a6a" stroke-width="4.5" stroke-linecap="round"/>`;
-  }
-  function dynamiteSvg() {
-    const sparks = Array.from({ length: 9 }, (_, i) => {
-      const t = (i / 9) * Math.PI * 2 + 0.3;
-      const [r0, r1] = i % 2 ? [17, 21] : [19, 26];
-      return `<path d="M${(Math.cos(t) * r0).toFixed(1)} ${(Math.sin(t) * r0).toFixed(1)}L${(Math.cos(t) * r1).toFixed(1)} ${(Math.sin(t) * r1).toFixed(1)}"/>`;
-    }).join('');
-    const star = (ro, ri, n = 8) => Array.from({ length: n * 2 }, (_, i) => {
-      const t = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2;
-      const rr = i % 2 ? ri : ro;
-      return `${(Math.cos(t) * rr).toFixed(1)},${(Math.sin(t) * rr).toFixed(1)}`;
-    }).join(' ');
-    return `<svg class="dyn-svg" viewBox="0 0 420 220" aria-hidden="true">
-      ${DYN_STICKS.map((st) => dynStick(st)).join('')}
-      <path class="fuse" d="${DYN_FUSE}" fill="none" stroke="${INK}" stroke-width="7.5" stroke-linecap="round"/>
-      <path class="fuse" d="${DYN_FUSE}" fill="none" stroke="#c9a46b" stroke-width="4.5" stroke-linecap="round"/>
-      <g class="spark" transform="translate(16 62)">
-        <g class="spark-bits" stroke="#f39a1e" stroke-width="2.4" stroke-linecap="round">${sparks}</g>
-        <polygon class="spark-star" points="${star(15, 6)}" fill="#f07a1a" stroke="#d65a10" stroke-width="1.2" stroke-linejoin="round"/>
-        <polygon class="spark-star" points="${star(8, 3.5)}" fill="#ffd23f"/>
-      </g>
-    </svg>`;
-  }
-  // A rope strap down each edge of the label, over it.
-  function dynamiteRopes() {
-    const rope = (x) => {
-      const d = `M${x} 28C${x + 4} 70, ${x + 4} 168, ${x} 210`;
-      return `<path d="${d}" stroke="${INK}" stroke-width="10"/><path d="${d}" stroke="#cfa86a" stroke-width="7"/><path d="${d}" stroke="#a07a48" stroke-width="7" stroke-dasharray="2.5 4.5"/>`;
-    };
-    return `<svg class="dyn-ropes" viewBox="0 0 420 220" aria-hidden="true" fill="none" stroke-linecap="round">${rope(160)}${rope(370)}</svg>`;
-  }
-  // How far the fuse has burnt (0 to 1): the spark rides the end of what's left.
-  function setFuse(d, progress) {
-    const paths = d.querySelectorAll('.fuse');
-    const spark = d.querySelector('.spark');
-    if (!paths.length || !spark) return;
-    const len = d.fuseLen || (d.fuseLen = paths[0].getTotalLength());
-    const p = Math.max(0, Math.min(1, progress));
-    paths.forEach((f) => {
-      f.style.strokeDasharray = `${len} ${len}`;
-      f.style.strokeDashoffset = `${-p * len}`;
-    });
-    const pt = paths[0].getPointAtLength(p * len);
-    spark.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`);
-    d.fuseAt = p;
-  }
-  // Burn the rest of the fuse quickly (just before it goes off).
-  function burnOut(d, ms = 420) {
-    const from = d.fuseAt || 0;
-    const t0 = performance.now();
-    const step = (now) => {
-      const k = Math.min(1, (now - t0) / ms);
-      setFuse(d, from + (1 - from) * k);
-      if (k < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }
-
-  // The background: a slow hypnotic spiral.
-  (function drawSpiral() {
-    const path = $('hypno-path');
-    if (!path) return;
-    const a = 24;
-    let d = '';
-    for (let t = 0; t <= 68; t += 0.05) d += `${t ? 'L' : 'M'}${(a * t * Math.cos(t)).toFixed(1)} ${(a * t * Math.sin(t)).toFixed(1)}`;
-    path.setAttribute('d', d);
-    path.setAttribute('stroke-width', (Math.PI * a).toFixed(1));
-  })();
 
   // ---------- Lobby ----------
 
@@ -494,8 +216,8 @@
     $('setup-view').style.display = 'none';
     $('room-view').style.display = 'block';
     $('room-code-txt').textContent = payload.roomCode;
-    ['intro-vo', 'final-round-vo', 'explosion', 'golf-clap'].forEach(loadSample);
-    for (let n = 1; n <= Engine.WINNER_VOS; n++) loadSample(`winner-vo-0${n}`);
+    Audio.preload();
+    renderCam();
     $('lobby-card').classList.toggle('link-room', state.linkRoom);
     renderSlots();
     const count = state.lobby.players.length;
@@ -508,7 +230,7 @@
     let wait = '';
     if (state.lobby.started) wait = state.away ? 'A game is on right now.' : '';
     else if (!isHost()) wait = `Waiting for ${host ? host.name : 'the host'} to start...`;
-    if (!state.lobby.started && me() && me().role === 'crowd') wait = `You're in the crowd: you'll vote on every matchup. ${wait}`;
+    if (!state.lobby.started && me() && me().role === 'crowd') wait = `You're in the crowd: you'll watch every reveal. ${wait}`;
     $('wait-msg').textContent = wait;
     $('room-code-txt').classList.toggle('long', payload.roomCode.length > 6);
     $('share-link').value = shareLink(payload.roomCode);
@@ -529,7 +251,7 @@
     $('game-view').style.display = 'flex';
     document.body.classList.add('in-game');
   }
-  // Directory the game is served from, e.g. "/decimates/" on GitHub Pages or "/" locally.
+  // Directory the game is served from, e.g. "/pickymates/" on GitHub Pages or "/" locally.
   const basePath = () => location.pathname.replace(/[^/]*$/, '');
   const shareLink = (roomCode) => `${location.origin}${basePath()}${roomCode.toLowerCase()}`;
 
@@ -567,7 +289,7 @@
   // ---------- Your name ----------
   // Everyone picks their name in a pop-up when creating, joining or opening a room link (filled in with the
   // last one used on this device).
-  const NAME_KEY = 'decimates-name';
+  const NAME_KEY = 'pickymates-name';
   function savedName() {
     try { return Engine.sanitizeName(localStorage.getItem(NAME_KEY) || ''); } catch { return ''; }
   }
@@ -627,38 +349,39 @@
       const el = e.target.closest(UI_TARGETS);
       if (el === hovered) return;
       hovered = el;
-      if (el && !el.disabled && e.pointerType === 'mouse') playSfx('uiHover');
+      if (el && !el.disabled && e.pointerType === 'mouse') play('hover');
     });
     root.addEventListener('pointerleave', () => { hovered = null; });
     root.addEventListener('click', (e) => {
       const el = e.target.closest(UI_TARGETS);
-      if (el && !el.disabled) playSfx('uiClick');
+      if (el && !el.disabled) play('click');
     });
   });
 
   $('start-btn').addEventListener('click', () => {
-    getAudioCtx();
+    Audio.wake();
     net.emit('startGame', startOptions());
   });
   $('again-btn').addEventListener('click', () => {
-    getAudioCtx();
+    Audio.wake();
     net.emit('startGame', startOptions());
   });
   $('rejoin-btn').addEventListener('click', () => {
-    getAudioCtx();
+    Audio.wake();
     state.away = false;
     $('rejoin-btn').style.display = 'none';
     enterGame();
     renderChips();
     if (state.phase) applyPhase(state.phase, true);
+    if (state.phase && state.phase.phase === 'results' && state.over) showResults(state.over);
   });
   $('leave-btn').addEventListener('click', () => {
-    stopPodiumSounds();
+    Audio.stopPodium();
     net.emit('leaveRoom');
     resetToSetup();
   });
   $('exit-btn').addEventListener('click', () => {
-    stopPodiumSounds();
+    Audio.stopPodium();
     state.over = null;
     showLobby();
     applyLobby({ ...state.lobby, hostId: state.hostId, roomCode: $('room-code-txt').textContent });
@@ -732,11 +455,11 @@
     }
     return code;
   }
-  // Links like /decimates/mate (or ?room=mate) open that room: join it if someone is hosting, otherwise host it.
+  // Links like /pickymates/mate (or ?room=mate) open that room: join it if someone is hosting, otherwise host it.
   function enterRoomFromUrl() {
     const requested = PARAMS.get('room') || groupRoom(PARAMS.get('group'));
     if (!requested) return;
-    if (!window.DecimatesNet.normaliseRoomName(requested)) {
+    if (!window.PickymatesNet.normaliseRoomName(requested)) {
       history.replaceState(null, '', basePath());
       return showError('Room names are 2-16 letters, numbers or dashes.');
     }
@@ -748,17 +471,20 @@
     });
   }
 
+
   // ---------- Game: phases from the host ----------
 
   net.on('gameStarted', (payload) => {
-    stopPodiumSounds();
+    Audio.stopPodium();
     state.away = false;
     state.over = null;
-    state.game = { order: payload.order, totals: payload.totals || [] };
+    state.game = { id: payload.game, order: payload.order, totals: payload.totals || [] };
     applyLobby(payload);
     $('reconnect-hint').style.display = 'none';
     enterGame();
     renderChips();
+    // Players get their camera going for the first buzzer (unless they've turned it off).
+    if (payload.order.includes(state.playerId) && camWanted && !Camera.on) startCamera();
     applyPhase(payload);
   });
   net.on('phase', (p) => {
@@ -779,13 +505,11 @@
   // Everything game-screen goes away (back to the lobby, or between screens).
   function clearGameScreens() {
     hideOverlays();
-    hideWrite();
-    hideMatchup();
     hideIntro();
+    hideStage();
   }
 
   function applyPhase(p, force = false) {
-    const prev = state.phase;
     state.phase = p;
     if (state.game && p.totals) state.game.totals = p.totals;
     if (state.away) return;
@@ -795,29 +519,16 @@
       return;
     }
     if (p.phase === 'intro') {
-      hideWrite();
-      hideMatchup();
+      hideStage();
       hideOverlays();
       showIntro(p);
       return;
     }
     hideIntro();
-    if (p.phase === 'write') {
-      hideMatchup();
-      hideOverlays();
-      showWrite(p);
-      return;
-    }
-    hideWrite();
-    if (p.phase === 'matchup') {
-      hideOverlays();
-      showMatchup(p, prev, force);
-      return;
-    }
-    if (p.phase === 'standings') {
-      hideMatchup();
-      showStandings(p);
-    }
+    $('results-overlay').classList.remove('show');
+    if (p.phase !== 'leaderboard') $('standings-overlay').classList.remove('show');
+    showStage(p, force);
+    if (p.phase === 'leaderboard') showStandings(p);
   }
 
   function renderChips() {
@@ -842,89 +553,42 @@
     }
   }
 
-  // ---------- Intros: how to play (start of the game) and the final round, over their voiceovers ----------
-  // `at` is when each line appears (seconds in), lined up with the pauses in the voiceover.
-  const INTROS = {
-    rules: {
-      sound: 'intro-vo',
-      kicker: 'How to play',
-      title: 'Decimates',
-      rules: [
-        [6.4, "You'll get a series of goofy prompts."],
-        [9.2, 'Type whatever will tickle the most funny bones.'],
-        [13.0, 'Your answers go head to head, and everyone else votes for their favourite.'],
-        [19.3, 'Decimate the room to win the round.'],
-        [22.5, 'No wrong answers... just bad jokes.'],
-      ],
-      cta: [25.8, '90 seconds on the clock. Ready?'],
-    },
-    final: {
-      sound: 'final-round-vo',
-      kicker: 'Round 3',
-      title: 'The final round',
-      rules: (p) => [
-        [2.6, p.comicFinal ? 'Everyone captions the exact same comic.' : 'Everyone gets the exact same prompt.'],
-        [5.2, 'All the answers go up together for the last laugh of the game.'],
-        [8.0, 'Vote for up to 3 favourites (not your own).'],
-        [10.2, 'Every vote is worth triple points.'],
-      ],
-      cta: [12.6, 'Off you trot: go light some fuses.'],
-    },
-  };
-  let intro = null;
+  // ---------- Intro: how to play ----------
+  // `at` is when each line appears (seconds in).
+  const RULES = [
+    [0.6, 'A statement pops up. Slide your face from HARD NO to HARD YES.'],
+    [3.2, 'At the buzzer, your camera snaps your reaction.'],
+    [6.0, 'Side with the majority: +400.'],
+    [8.6, 'Split the room 50/50: +800 for everyone off the fence.'],
+    [11.2, 'Stand alone against 3 or more: +300 for the Lone Wolf.'],
+    [13.8, 'Sit on the fence (48 to 52) and lose 100. Pick a side!'],
+  ];
+  const RULES_CTA = [16.4, 'Five rounds. Ready?'];
+  let introKey = null;
   function showIntro(p) {
-    const kind = INTROS[p.introKind] ? p.introKind : 'rules';
-    const def = INTROS[kind];
-    const key = `${kind}:${p.introStartedAt}`;
     $('intro-skip').hidden = !isHost();
     $('intro-overlay').classList.add('show');
-    if (intro && intro.key === key) return;
-    hideIntro();
-    $('intro-overlay').classList.add('show');
-    $('intro-kicker').textContent = def.kicker;
-    $('intro-title').textContent = def.title;
-    const rules = typeof def.rules === 'function' ? def.rules(p) : def.rules;
-    const elapsed = Math.max(0, (net.hostNow() - p.introStartedAt) / 1000);
-    const total = Math.max(0.1, (p.introEndsAt - p.introStartedAt) / 1000);
-    $('intro-rules').innerHTML = rules.map(([at, text]) => `<li style="animation-delay:${Math.max(0, at - elapsed).toFixed(2)}s">${esc(text)}</li>`).join('');
-    $('intro-cta').textContent = def.cta[1];
-    $('intro-cta').style.animationDelay = `${Math.max(0, def.cta[0] - elapsed).toFixed(2)}s`;
+    const key = `${state.game && state.game.id}:${p.phaseEndsAt}`;
+    if (introKey === key) return;
+    introKey = key;
+    const started = p.phaseEndsAt - p.phaseMs;
+    const elapsed = Math.max(0, (net.hostNow() - started) / 1000);
+    const total = Math.max(0.1, p.phaseMs / 1000);
+    $('intro-rules').innerHTML = RULES.map(([at, text]) => `<li style="animation-delay:${Math.max(0, at - elapsed).toFixed(2)}s">${esc(text)}</li>`).join('');
+    $('intro-cta').textContent = RULES_CTA[1];
+    $('intro-cta').style.animationDelay = `${Math.max(0, RULES_CTA[0] - elapsed).toFixed(2)}s`;
     const bar = $('intro-progress');
     bar.style.transition = 'none';
     bar.style.width = `${Math.min(100, (elapsed / total) * 100)}%`;
     void bar.offsetWidth;
     bar.style.transition = `width ${Math.max(0, total - elapsed).toFixed(2)}s linear`;
     bar.style.width = '100%';
-    intro = { key, src: null, gain: null };
-    const mine = intro;
-    hush();
-    loadSample(def.sound).then((buf) => {
-      const a = getAudioCtx();
-      if (intro !== mine || !buf || !a) return;
-      // Late joiners (and a slow decode) pick the voiceover up at the right point.
-      const offset = Math.max(0, (net.hostNow() - p.introStartedAt) / 1000);
-      if (offset >= buf.duration - 0.3) return;
-      const src = a.createBufferSource();
-      src.buffer = buf;
-      const g = a.createGain();
-      g.gain.value = 1.15;
-      src.connect(g).connect(sfxGain);
-      src.start(a.currentTime + 0.02, offset);
-      mine.src = src;
-      mine.gain = g;
-    });
+    announce(`How to play. ${RULES.map((r) => r[1]).join(' ')}`);
+    if (elapsed < 2) say('Welcome to Pickymates! Pick a side, smile for the camera, and never sit on the fence.', { cancel: true });
   }
   function hideIntro() {
     $('intro-overlay').classList.remove('show');
-    if (!intro) return;
-    const { src, gain } = intro;
-    if (src && ac) {
-      const n = ac.currentTime;
-      gain.gain.setValueAtTime(gain.gain.value, n);
-      gain.gain.linearRampToValueAtTime(0.0001, n + 0.25);
-      try { src.stop(n + 0.3); } catch { /* already stopped */ }
-    }
-    intro = null;
+    introKey = null;
   }
   $('intro-skip').addEventListener('click', () => {
     $('intro-skip').disabled = true;
@@ -932,619 +596,425 @@
     setTimeout(() => { $('intro-skip').disabled = false; }, 1500);
   });
 
-  // ---------- Writing ----------
-  const write = { key: null, done: false, saved: false, answers: {}, timers: {}, lastTick: null, clock: null };
+  // ---------- A round: the statement and the scale ----------
+  const PHASE_LABEL = { prompt: 'Get ready...', lockin: 'Pick your side!', snap: 'Say cheese!', reveal: 'The reveal', leaderboard: 'Leaderboard' };
+  const SIDE_WORD = { no: 'No', fence: 'On the fence', yes: 'Yes' };
+  const round = { key: null, num: 0, pos: null, sentPos: null, submitted: false, revealKey: null, timers: [], dragging: false };
+  const roundKey = (p) => `${state.game ? state.game.id : 0}:${p.round}`;
+  const amPlaying = (p) => !!(p && p.players && p.players.includes(state.playerId));
+  const isLive = () => {
+    const p = state.phase;
+    return !!p && p.phase === 'lockin' && amPlaying(p) && !round.submitted && !state.away;
+  };
+  const memberById = (id) => state.lobby.players.find((m) => m.id === id) || everyone().find((m) => m.id === id);
 
-  function writersOf(p) { return p.writers || []; }
+  function clearRoundTimers() {
+    round.timers.forEach(clearTimeout);
+    round.timers = [];
+  }
+  function later(ms, fn) { round.timers.push(setTimeout(fn, ms)); }
 
-  function showWrite(p) {
-    $('write-view').hidden = false;
-    const mine = writersOf(p).find((w) => w.id === state.playerId);
-    const key = `${state.game && state.game.order.join()}:${p.round}:${p.writeEndsAt - p.writeMs}`;
-    if (write.key !== key) {
-      write.key = key;
-      write.answers = {};
-      write.done = !!(mine && mine.done);
-      write.saved = write.done;
-      write.lastTick = null;
-      Object.values(write.timers).forEach((t) => clearTimeout(t));
-      write.timers = {};
-      if (mine) buildWriteForm(mine.prompts, p.final);
-      playSfx('whistle');
+  function hideStage() {
+    $('stage').hidden = true;
+    $('spotlight').classList.remove('show');
+    clearRoundTimers();
+    round.revealKey = null;
+  }
+
+  function newRound(p) {
+    clearRoundTimers();
+    round.key = roundKey(p);
+    round.num = p.round;
+    round.pos = null;
+    round.sentPos = null;
+    round.submitted = false;
+    round.revealKey = null;
+    round.lastSec = null;
+    $('faces').replaceChildren();
+    $('lane').style.height = '';
+    $('banner').hidden = true;
+    $('avg').hidden = true;
+    $('spotlight').classList.remove('show');
+    $('statement-text').textContent = p.statement || '';
+    replay($('statement'), 'pop');
+    if (p.phase === 'prompt' || p.phase === 'lockin') {
+      play('whoop');
+      say(p.statement, { cancel: true });
     }
-    const final = p.final ? ' · the final' : '';
-    $('write-round').innerHTML = `Round <b>${p.round}</b> / ${p.rounds}${final}`;
-    $('write-form').hidden = !mine;
-    $('write-watch').hidden = !!mine;
-    $('watch-kicker').textContent = p.final ? 'The final' : `Round ${p.round}`;
-    renderWriteState();
-    renderWriters();
-    clearInterval(write.clock);
-    updateWriteClock();
-    write.clock = setInterval(updateWriteClock, 200);
-  }
-  function hideWrite() {
-    $('write-view').hidden = true;
-    clearInterval(write.clock);
-    write.clock = null;
-    $('write-clock').classList.remove('panic', 'fast');
   }
 
-  function buildWriteForm(prompts, final) {
-    $('write-prompts').replaceChildren(...prompts.map((q, i) => {
-      const box = document.createElement('div');
-      box.className = 'wp';
-      const comic = q.comic ? `<figure class="wp-comic"><img src="${esc(q.comic)}" alt="A Buck Ryan comic strip to caption"><figcaption>${esc(q.note || '')}</figcaption></figure>` : '';
-      box.innerHTML = `<p class="wp-label">${final ? 'The final' : `Prompt ${i + 1} of ${prompts.length}`}</p>
-        <p class="wp-prompt">${esc(q.text)}</p>${comic}
-        <div class="wp-row">
-          <textarea class="wp-input" id="wp-${i}" rows="2" maxlength="${Engine.ANSWER_MAX}" placeholder="Your funniest answer..." autocomplete="off" autocapitalize="sentences"></textarea>
-          <button type="button" class="btn small yellow wp-stock" data-i="${i}">Stock joke</button>
-        </div>
-        <p class="wp-count" id="wp-count-${i}">0 / ${Engine.ANSWER_MAX}</p>`;
-      const input = box.querySelector('textarea');
-      input.addEventListener('input', () => {
-        input.value = input.value.replace(/\n/g, ' ');
-        write.answers[q.id] = input.value;
-        $(`wp-count-${i}`).textContent = `${input.value.length} / ${Engine.ANSWER_MAX}`;
-        queueAnswer(q.id);
-      });
-      input.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter') return;
-        e.preventDefault();
-        const next = $(`wp-${i + 1}`);
-        if (next) next.focus();
-        else input.blur();
-      });
-      box.querySelector('.wp-stock').addEventListener('click', () => {
-        if (write.done) return;
-        input.value = Prompts.stockJoke();
-        input.dispatchEvent(new Event('input'));
-        playSfx('boing');
-      });
-      return box;
-    }));
-  }
-  function sendAnswer(promptId) {
-    clearTimeout(write.timers[promptId]);
-    delete write.timers[promptId];
-    net.emit('input', { type: 'answer', promptId, text: write.answers[promptId] || '' });
-  }
-  function queueAnswer(promptId) {
-    if (write.done) return;
-    clearTimeout(write.timers[promptId]);
-    write.timers[promptId] = setTimeout(() => sendAnswer(promptId), 300);
-  }
-  function flushAnswers() {
-    Object.keys(write.answers).forEach((id) => sendAnswer(/^\d+$/.test(id) ? Number(id) : id));
-  }
-
-  function renderWriteState() {
-    document.querySelectorAll('#write-prompts textarea, #write-prompts .wp-stock').forEach((el) => { el.disabled = write.done; });
-    $('write-done').disabled = write.done;
-    $('write-done').textContent = write.done ? 'Locked in ✓' : write.saved ? 'Save and lock in' : 'Light the fuse';
-    $('write-edit').hidden = !write.done;
-  }
-  function renderWriters() {
-    const p = state.phase;
-    if (!p || p.phase !== 'write') return;
-    const writers = writersOf(p);
-    $('writers').innerHTML = writers.map((w) => `<span class="writer${w.done ? ' done' : ''}" style="--pc:${w.color}">${avatarImg(w.name, 'chip-av')}${esc(w.id === state.playerId ? 'You' : w.name)}</span>`).join('');
-    const left = writers.filter((w) => !w.done).length;
-    $('write-status').textContent = write.done ? (left ? `Locked in. Waiting for ${left} more...` : 'Locked in!') : '';
-  }
-  $('write-done').addEventListener('click', () => {
-    const p = state.phase;
-    if (write.done || !p || p.phase !== 'write') return;
-    flushAnswers();
-    write.done = true;
-    write.saved = true;
-    net.emit('input', { type: 'done' });
-    playSfx('submit');
-    renderWriteState();
-    renderWriters();
-  });
-  $('write-edit').addEventListener('click', () => {
-    const p = state.phase;
-    if (!write.done || !p || p.phase !== 'write') return;
-    write.done = false;
-    net.emit('input', { type: 'edit' });
-    renderWriteState();
-    renderWriters();
-    const first = $('wp-0');
-    if (first) first.focus();
-  });
-
-  // The clock: red and pulsing from 10 seconds, with a tick every second (twice a second for the last 3).
-  function updateWriteClock() {
-    const p = state.phase;
-    if (!p || p.phase !== 'write') return;
-    const msLeft = Math.max(0, p.writeEndsAt - net.hostNow());
-    const secs = Math.ceil(msLeft / 1000);
-    $('write-clock').textContent = secs;
-    $('write-clock').classList.toggle('panic', secs <= 10 && secs > 0);
-    $('write-clock').classList.toggle('fast', secs <= 3 && secs > 0);
-    const mine = writersOf(p).some((w) => w.id === state.playerId);
-    if (secs <= 10 && msLeft > 0) {
-      const half = Math.ceil(msLeft / 500);
-      const tickKey = secs <= 3 ? `h${half}` : `s${secs}`;
-      if (write.lastTick !== tickKey) {
-        write.lastTick = tickKey;
-        playSfx('tick', secs <= 3);
+  function showStage(p, force) {
+    $('stage').hidden = false;
+    if (roundKey(p) !== round.key) newRound(p);
+    $('stage-round').innerHTML = `Round <b>${p.round}</b> of ${p.rounds}`;
+    const phaseChanged = $('stage').dataset.phase !== `${round.key}:${p.phase}`;
+    $('stage').dataset.phase = `${round.key}:${p.phase}`;
+    $('stage-phase').textContent = PHASE_LABEL[p.phase] || '';
+    $('stage').classList.toggle('compact', p.phase === 'reveal' || p.phase === 'leaderboard');
+    const picking = p.phase === 'prompt' || p.phase === 'lockin' || p.phase === 'snap';
+    if (picking) {
+      renderPicking(p);
+      if (phaseChanged) {
+        if (p.phase === 'prompt') announce(`Round ${p.round} of ${p.rounds}. ${p.statement}`);
+        if (p.phase === 'lockin') announce(amPlaying(p) ? 'Pick your side now. Use the arrow keys or tap the scale.' : 'The players are picking their sides.');
+      }
+      if (p.phase === 'snap') snapNow();
+    } else if (p.phase === 'reveal' || p.phase === 'leaderboard') {
+      if (round.revealKey !== round.key && p.result) {
+        const elapsed = net.hostNow() - (p.phaseEndsAt - p.phaseMs);
+        showReveal(p.result, p.phase === 'reveal' && !force && elapsed < 1500);
       }
     }
-    if (msLeft <= 0 && mine && !write.done) flushAnswers();
+    updateScale();
+    tickClock();
   }
 
-  // ---------- Matchups ----------
-  // Show: the prompt big in the middle, then it shrinks to the top; answer A and B land on dynamite.
-  // Vote: tap an answer (or up to 3 in the final); voters' faces appear on the answers; the fuse burns.
-  // Reveal: who wrote what and the points; the winner EXPLODES and its label flies out of the smoke.
-  const mu = { key: null, step: null, timers: [], stopHiss: null, picks: new Set(), cast: false, timerRaf: null };
-
-  function clearMuTimers() {
-    mu.timers.forEach((t) => clearTimeout(t));
-    mu.timers = [];
-    if (mu.stopHiss) mu.stopHiss();
-    mu.stopHiss = null;
-  }
-  function hideMatchup() {
-    clearMuTimers();
-    cancelAnimationFrame(mu.timerRaf);
-    mu.key = null;
-    mu.step = null;
-    $('matchup-view').hidden = true;
-    $('matchup-view').classList.remove('flying');
-    clearFx();
-    $('flyer').classList.remove('show');
-  }
-  const later = (ms, fn) => { mu.timers.push(setTimeout(fn, Math.max(0, ms))); };
-
-  function showMatchup(p) {
-    const m = p.matchup;
-    if (!m) return;
-    $('matchup-view').hidden = false;
-    const key = `${p.round}:${m.index}`;
-    const fresh = mu.key !== key;
-    if (fresh) {
-      clearMuTimers();
-      // The last matchup's explosion, winner card and banner go before the next one starts.
-      clearFx();
-      $('flyer').classList.remove('show');
-      $('matchup-view').classList.remove('flying');
-      mu.key = key;
-      mu.step = null;
-      mu.picks = new Set();
-      mu.cast = false;
-      buildMatchup(p, m);
+  // The scale while players pick: your face (live camera, or your avatar) and who's placed.
+  function renderPicking(p) {
+    const playing = amPlaying(p);
+    let mine = $('faces').querySelector('.token.mine');
+    if (playing && p.phase !== 'prompt' && !mine) {
+      mine = document.createElement('div');
+      mine.className = 'token mine ghost';
+      const m = me() || {};
+      mine.style.setProperty('--pc', m.color || '#ffd23f');
+      mine.style.setProperty('--x', 50);
+      mine.innerHTML = `<span class="readout">Tap the scale</span><div class="face">${avatarImg(m.name || 'You')}<canvas width="160" height="160" aria-hidden="true"></canvas></div><span class="tag">You</span>`;
+      $('faces').append(mine);
+      startTokenPreview();
     }
-    if (mu.step !== m.step) {
-      const from = mu.step;
-      mu.step = m.step;
-      if (m.step === 'show') runShow(m, fresh);
-      if (m.step === 'vote') runVote(m, from);
-      if (m.step === 'reveal') runReveal(m);
-    }
-    renderVotes(m);
+    if (mine) mine.hidden = !playing || p.phase === 'prompt';
+    const placed = new Set(p.placed || []);
+    const ids = p.players || [];
+    $('placed').replaceChildren(...(p.phase === 'prompt' ? [] : ids.map((id) => {
+      const m = memberById(id) || { name: 'Someone', color: '#888' };
+      const chip = document.createElement('div');
+      chip.className = `chip-p${placed.has(id) || (id === state.playerId && round.pos !== null) ? ' in' : ''}`;
+      chip.style.setProperty('--pc', m.color);
+      chip.innerHTML = `${avatarImg(m.name, 'chip-av')}<span class="name">${esc(id === state.playerId ? 'You' : m.name)}</span>`;
+      return chip;
+    })));
+    let help = '';
+    if (p.phase === 'prompt') help = playing ? 'Hard no or hard yes? Get ready to pick a side...' : 'Get ready...';
+    else if (!playing) help = 'You\'re watching: the players are picking their sides.';
+    else if (round.submitted) help = round.pos === null ? 'Too slow! You sat this round out.' : '<b>Locked in!</b> Waiting for the reveal...';
+    else if (round.pos === null) help = 'Drag or tap the scale to place your face. <b>Arrow keys</b> work too.';
+    else help = 'Keep sliding until the buzzer. <b>Stay off the fence!</b>';
+    $('stage-help').innerHTML = help;
   }
 
-  function buildMatchup(p, m) {
-    $('mu-count').textContent = m.final ? `The final · round ${p.round}` : `Round ${p.round} · matchup ${m.index + 1} of ${m.count}`;
-    $('mu-prompt-text').textContent = m.prompt;
-    $('mu-comic').hidden = !m.comic;
-    if (m.comic) {
-      $('mu-comic-img').src = m.comic;
-      $('mu-comic-note').textContent = m.note || '';
-    }
-    const box = $('mu-answers');
-    box.classList.toggle('final', !!m.final);
-    box.classList.toggle('many', m.answers.length > 4);
-    box.classList.toggle('single', m.answers.length === 1);
-    const cards = m.answers.map((a, i) => {
-      const el = document.createElement('button');
-      el.type = 'button';
-      el.className = 'dyn';
-      el.dataset.i = i;
-      el.disabled = true;
-      el.innerHTML = `<span class="dyn-art">${dynamiteSvg()}
-        <span class="dyn-label${a.empty ? ' empty' : ''}${a.text.length > 58 ? ' longer' : a.text.length > 34 ? ' long' : ''}"><span class="dyn-text">${esc(a.text)}</span></span>${dynamiteRopes()}<span class="dyn-voters"></span></span>
-        <span class="dyn-letter">${m.final ? i + 1 : 'AB'[i]}</span>
-        <span class="dyn-author"></span>
-        <span class="dyn-points"></span>`;
-      el.addEventListener('click', () => pick(i));
-      return el;
-    });
-    // Head to head: "OR" between the two answers, like Quiplash.
-    if (!m.final && cards.length === 2) {
-      const or = document.createElement('span');
-      or.className = 'mu-or';
-      or.setAttribute('aria-hidden', 'true');
-      or.textContent = 'OR';
-      cards.splice(1, 0, or);
-    }
-    box.replaceChildren(...cards);
-    $('mu-prompt').classList.remove('docked');
-    $('mu-answers').classList.remove('voting', 'revealed');
-    $('mu-cast').hidden = true;
-    $('mu-help').textContent = '';
-    $('mu-voted').textContent = '';
+  // Your live face in your token while you pick.
+  let previewOn = false;
+  function startTokenPreview() {
+    if (previewOn) return;
+    previewOn = true;
+    const step = () => {
+      const mine = $('faces').querySelector('.token.mine');
+      if (!mine || $('stage').hidden) { previewOn = false; return; }
+      const face = mine.querySelector('.face');
+      const live = !round.submitted && Camera.drawPreview(mine.querySelector('canvas'));
+      if (!round.submitted) face.classList.toggle('cam', live);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 
-  // Seconds into the current step (late joiners and reconnects pick it up part-way).
-  const stepElapsed = (m) => Math.max(0, (m.stepMs - Math.max(0, m.stepEndsAt - net.hostNow())) / 1000);
+  function updateScale() {
+    const live = isLive();
+    const box = $('scale-box');
+    box.classList.toggle('live', live);
+    box.classList.toggle('off', !live && ['prompt', 'lockin', 'snap'].includes(state.phase && state.phase.phase));
+    const s = $('scale');
+    s.setAttribute('aria-disabled', String(!live));
+    s.setAttribute('aria-valuenow', String(round.pos ?? 50));
+    s.setAttribute('aria-valuetext', round.pos === null ? 'Not placed yet' : `${round.pos}: ${SIDE_WORD[sideOf(round.pos)]}`);
+  }
+  const sideOf = (x) => window.PickymatesScoring.sideOf(x);
 
-  function runShow(m, fresh) {
-    const t = stepElapsed(m);
-    const dyns = [...document.querySelectorAll('#mu-answers .dyn')];
-    dyns.forEach((d) => {
-      d.classList.remove('in', 'lit', 'boom', 'dud', 'win', 'picked', 'mine');
-      setFuse(d, 0);
-    });
-    const prompt = $('mu-prompt');
-    prompt.classList.remove('docked', 'pop');
-    if (t < 0.2) {
-      replay(prompt, 'pop');
-      playSfx('whistle');
-      say(m.prompt, { cancel: true });
+  // Moving your face: from a drag, a tap or the keyboard.
+  let sendTimer = null;
+  let lastSend = 0;
+  function setPos(x) {
+    if (!isLive()) return;
+    const clamped = Math.max(0, Math.min(100, Math.round(x)));
+    const first = round.pos === null;
+    const prev = round.pos;
+    round.pos = clamped;
+    const mine = $('faces').querySelector('.token.mine');
+    if (mine) {
+      mine.classList.remove('ghost');
+      mine.style.setProperty('--x', clamped);
+      const side = sideOf(clamped);
+      const read = mine.querySelector('.readout');
+      read.className = `readout ${side}`;
+      read.textContent = side === 'fence' ? `${clamped} · FENCE!` : `${clamped} · ${side === 'yes' ? 'YES' : 'NO'}`;
     }
-    later((1.8 - t) * 1000, () => prompt.classList.add('docked'));
-    // Answers land one after another (all together in a big final).
-    // Head to head: left answer, then "OR", then the right answer (all together-ish in a big final).
-    const gap = m.final ? Math.min(0.6, 4.5 / dyns.length) : 2.2;
-    const or = document.querySelector('#mu-answers .mu-or');
-    if (or) {
-      or.classList.remove('in');
-      const at = 2.2 + gap / 2;
-      later((at - t) * 1000, () => {
-        or.classList.add('in');
-        if (at - t > -0.2) playSfx('pop');
-      });
-    }
-    dyns.forEach((d, i) => {
-      const at = 2.2 + i * gap;
-      later((at - t) * 1000, () => {
-        d.classList.add('in');
-        if (at - t > -0.2) {
-          playSfx('bloop');
+    if (prev === null || Math.floor(prev / 5) !== Math.floor(clamped / 5)) play('nudge');
+    if (first) renderPicking(state.phase);
+    updateScale();
+    queueSend();
+  }
+  function queueSend() {
+    const now = performance.now();
+    clearTimeout(sendTimer);
+    const send = () => {
+      if (!isLive() || round.pos === round.sentPos) return;
+      round.sentPos = round.pos;
+      lastSend = performance.now();
+      net.emit('input', { type: 'place', round: round.num, position: round.pos });
+    };
+    if (now - lastSend > 150) send();
+    else sendTimer = setTimeout(send, 150 - (now - lastSend));
+  }
+  function posFromPointer(e) {
+    const r = $('scale').getBoundingClientRect();
+    return ((e.clientX - r.left) / r.width) * 100;
+  }
+  $('scale-box').addEventListener('pointerdown', (e) => {
+    if (!isLive() || e.button > 0) return;
+    e.preventDefault();
+    round.dragging = true;
+    $('scale-box').setPointerCapture(e.pointerId);
+    const mine = $('faces').querySelector('.token.mine');
+    if (mine) mine.classList.add('dragging');
+    setPos(posFromPointer(e));
+    $('scale').focus({ preventScroll: true });
+  });
+  $('scale-box').addEventListener('pointermove', (e) => {
+    if (round.dragging) setPos(posFromPointer(e));
+  });
+  const endDrag = () => {
+    if (!round.dragging) return;
+    round.dragging = false;
+    const mine = $('faces').querySelector('.token.mine');
+    if (mine) mine.classList.remove('dragging');
+  };
+  $('scale-box').addEventListener('pointerup', endDrag);
+  $('scale-box').addEventListener('pointercancel', endDrag);
+  $('scale').addEventListener('keydown', (e) => {
+    if (!isLive()) return;
+    const from = round.pos ?? 50;
+    const step = e.shiftKey ? 10 : 2;
+    let to = null;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') to = from - step;
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') to = from + step;
+    else if (e.key === 'PageDown') to = from - 10;
+    else if (e.key === 'PageUp') to = from + 10;
+    else if (e.key === 'Home') to = 0;
+    else if (e.key === 'End') to = 100;
+    if (to === null) return;
+    e.preventDefault();
+    setPos(to);
+  });
+
+  // The buzzer: snap your headshot and send your final spot (or sit the round out if you never placed).
+  function snapNow() {
+    const p = state.phase;
+    if (!p || round.submitted || !amPlaying(p) || roundKey(p) !== round.key) return;
+    round.submitted = true;
+    endDrag();
+    clearTimeout(sendTimer);
+    let snapshot = null;
+    const mine = $('faces').querySelector('.token.mine');
+    if (round.pos !== null) {
+      snapshot = Camera.on ? Camera.snap(220) : null;
+      play('shutter');
+      if (!reduceMotion()) replay($('flash'), 'go');
+      if (mine) {
+        if (snapshot) {
+          const face = mine.querySelector('.face');
+          face.classList.remove('cam');
+          face.querySelector('canvas').remove();
+          face.insertAdjacentHTML('beforeend', `<img src="${snapshot}" alt="">`);
         }
-      });
-    });
-    if (!fresh && t > 1.8) prompt.classList.add('docked');
-    startTimerBar(m, false);
-  }
-
-  function amAuthor(m) {
-    return (m.authors || []).includes(state.playerId);
-  }
-  const canVote = (m) => (m.voters || []).includes(state.playerId);
-  const myAnswerIndex = (m) => (m.final ? m.answers.findIndex((a) => a.authorId === state.playerId) : -1);
-
-  function runVote(m) {
-    $('mu-prompt').classList.add('docked');
-    document.querySelectorAll('#mu-answers .mu-or').forEach((o) => o.classList.add('in'));
-    const dyns = [...document.querySelectorAll('#mu-answers .dyn')];
-    dyns.forEach((d) => d.classList.add('in', 'lit'));
-    $('mu-answers').classList.add('voting');
-    const mine = myAnswerIndex(m);
-    if (mine >= 0) dyns[mine].classList.add('mine');
-    const voting = canVote(m) && !(m.voted || []).includes(state.playerId);
-    dyns.forEach((d, i) => { d.disabled = !voting || i === mine; });
-    if (amAuthor(m)) $('mu-help').textContent = "That's your joke up there. Sit tight while the others vote!";
-    else if (!canVote(m)) $('mu-help').textContent = 'Watch the votes come in...';
-    else if (m.final) $('mu-help').textContent = `Pick up to ${m.picks} favourites (not your own), then cast your votes.`;
-    else $('mu-help').textContent = 'Tap the funniest one!';
-    $('mu-cast').hidden = !(m.final && voting);
-    $('mu-cast').disabled = true;
-    const secs = Math.max(0.5, (m.stepEndsAt - net.hostNow()) / 1000);
-    if (mu.stopHiss) mu.stopHiss();
-    mu.stopHiss = fuseHiss(secs);
-    hush();
-    startTimerBar(m, true);
-  }
-
-  function pick(i) {
-    const m = state.phase && state.phase.matchup;
-    if (!m || m.step !== 'vote' || !canVote(m) || mu.cast) return;
-    if (m.final) {
-      if (mu.picks.has(i)) mu.picks.delete(i);
-      else if (mu.picks.size < m.picks) mu.picks.add(i);
-      document.querySelectorAll('#mu-answers .dyn').forEach((d, j) => d.classList.toggle('picked', mu.picks.has(j)));
-      $('mu-cast').disabled = !mu.picks.size;
-      $('mu-cast').textContent = mu.picks.size ? `Cast my ${mu.picks.size} vote${mu.picks.size > 1 ? 's' : ''}` : 'Cast my votes';
-      playSfx('pop');
-      return;
-    }
-    mu.cast = true;
-    net.emit('input', { type: 'vote', matchup: m.index, choice: i === 0 ? 'a' : 'b' });
-    document.querySelectorAll('#mu-answers .dyn').forEach((d, j) => {
-      d.classList.toggle('picked', j === i);
-      d.disabled = true;
-    });
-    $('mu-help').textContent = 'Vote in. Watch the fuses...';
-    playSfx('pop');
-  }
-  $('mu-cast').addEventListener('click', () => {
-    const m = state.phase && state.phase.matchup;
-    if (!m || !m.final || !mu.picks.size || mu.cast) return;
-    mu.cast = true;
-    net.emit('input', { type: 'vote', matchup: m.index, choices: [...mu.picks] });
-    document.querySelectorAll('#mu-answers .dyn').forEach((d) => { d.disabled = true; });
-    $('mu-cast').hidden = true;
-    $('mu-help').textContent = 'Votes in. Watch the fuses...';
-    playSfx('submit');
-  });
-
-  // Voters' faces on the answers they picked (live while voting, final at the reveal).
-  function renderVotes(m) {
-    const dyns = [...document.querySelectorAll('#mu-answers .dyn')];
-    m.answers.forEach((a, i) => {
-      const box = dyns[i] && dyns[i].querySelector('.dyn-voters');
-      if (!box) return;
-      const ids = a.voters.map((v) => v.id).join();
-      if (box.dataset.ids === ids) return;
-      const before = box.dataset.ids ? box.dataset.ids.split(',').filter(Boolean).length : 0;
-      box.dataset.ids = ids;
-      box.innerHTML = a.voters.map((v, k) => `<span class="voter${k >= before ? ' new' : ''}" title="${esc(v.name)}" style="--pc:${v.color}">${avatarImg(v.name, '', v.color)}<b>${esc(nameOf(v))}</b></span>`).join('');
-      if (a.voters.length > before && m.step === 'vote') playSfx('pop');
-    });
-    const voters = m.voters || [];
-    $('mu-voted').textContent = m.step === 'vote' && voters.length ? `${(m.voted || []).length} of ${voters.length} voted` : '';
-  }
-
-  function startTimerBar(m, running) {
-    cancelAnimationFrame(mu.timerRaf);
-    const bar = $('mu-timer-bar');
-    const dyns = running ? [...document.querySelectorAll('#mu-answers .dyn')] : [];
-    const frame = () => {
-      const left = Math.max(0, Math.min(1, (m.stepEndsAt - net.hostNow()) / m.stepMs));
-      bar.style.transform = `scaleX(${running ? left : 1})`;
-      // The fuses burn down with the vote clock (the last bit goes at the reveal).
-      dyns.forEach((d) => setFuse(d, (1 - left) * 0.9));
-      bar.parentElement.classList.toggle('low', running && left < 0.3);
-      if (running && left > 0) mu.timerRaf = requestAnimationFrame(frame);
-    };
-    frame();
-  }
-
-  function runReveal(m) {
-    clearMuTimers();
-    cancelAnimationFrame(mu.timerRaf);
-    $('mu-timer-bar').style.transform = 'scaleX(0)';
-    $('mu-prompt').classList.add('docked');
-    $('mu-cast').hidden = true;
-    $('mu-help').textContent = m.practice ? 'Practice round: nobody else to vote, so no points. Invite some mates!' : '';
-    $('mu-voted').textContent = '';
-    $('mu-answers').classList.remove('voting');
-    $('mu-answers').classList.add('revealed');
-    const dyns = [...document.querySelectorAll('#mu-answers .dyn')];
-    const t = stepElapsed(m);
-    dyns.forEach((d, i) => {
-      const a = m.answers[i];
-      d.disabled = true;
-      d.classList.add('in');
-      d.querySelector('.dyn-author').innerHTML = a.author ? `${avatarImg(a.author.name, '', a.author.color)}<span>${esc(nameOf(a.author))}</span>` : '';
-      d.querySelector('.dyn-points').textContent = m.practice ? '' : `+${a.points || 0}`;
-      d.classList.toggle('win', !!a.winner);
-      if (!a.winner) {
-        d.classList.remove('lit');
-        d.classList.add('dud');
+        replay(mine, 'snapped');
       }
-    });
-    const winners = m.answers.map((a, i) => (a.winner ? i : -1)).filter((i) => i >= 0);
-    if (!winners.length) {
-      $('mu-help').textContent = 'Nobody voted... the fuses fizzled out.';
-      if (t < 0.5) playSfx('fizzle');
-      return;
-    }
-    if (t > 2) {
-      // Joined late: skip straight to the result.
-      winners.forEach((i) => dyns[i].classList.add('boom'));
-      showFlyer(m, winners);
-      return;
-    }
-    // The winning fuses burn the last bit, then they go off and the labels fly out of the smoke.
-    winners.forEach((i) => {
-      dyns[i].classList.add('lit');
-      burnOut(dyns[i]);
-    });
-    if (t < 0.4) mu.stopHiss = fuseHiss(0.5);
-    if (winners.length < m.answers.length) playSfx('fizzle');
-    later(480 - t * 1000, () => {
-      if (mu.stopHiss) mu.stopHiss();
-      const labels = winners.map((i) => dyns[i].querySelector('.dyn-label'));
-      const from = labels.map((l) => l.getBoundingClientRect());
-      const arts = winners.map((i) => dyns[i].querySelector('.dyn-art').getBoundingClientRect());
-      winners.forEach((i) => dyns[i].classList.add('boom'));
-      explode(arts);
-      showFlyer(m, winners, from);
-    });
-    // A clean sweep is shown on the winner card only (no sound or confetti: that's saved for the final winner).
+    } else if (mine) mine.hidden = true;
+    net.emit('input', { type: 'submit', round: round.num, position: round.pos, snapshot });
+    renderPicking(p);
+    updateScale();
+    announce(round.pos === null ? 'Time\'s up. You sat this round out.' : `Locked in at ${round.pos}.`);
   }
 
-  // ---------- The explosion ----------
-  // From each winning bundle: a flash, a shockwave, sparks and bits of stick and paper, then soft smoke that
-  // billows out over the screen and clears. Positions are worked out against the fx layer so page zoom
-  // doesn't throw them off.
-  let fxTimer = null;
-  function clearFx() {
-    clearTimeout(fxTimer);
-    $('fx').replaceChildren();
-  }
-  const rand = (a, b) => a + Math.random() * (b - a);
-  function explode(rects) {
-    playSfx('boom');
-    if (reduceMotion()) return;
-    const fx = $('fx');
-    clearFx();
-    const box = fx.getBoundingClientRect();
-    const k = fx.offsetWidth / (box.width || 1);
-    const W = fx.offsetWidth;
-    const H = fx.offsetHeight;
-    const reach = Math.hypot(W, H);
-    const add = (cls, x, y, size, frames, opts) => {
-      const el = document.createElement('i');
-      el.className = cls;
-      el.style.left = `${x}px`;
-      el.style.top = `${y}px`;
-      if (size) {
-        el.style.width = `${size}px`;
-        el.style.height = `${size}px`;
-      }
-      fx.append(el);
-      el.animate(frames, { fill: 'both', ...opts });
-      return el;
-    };
-    const smokeCount = Math.round((W < 640 ? 14 : 22) / Math.max(1, rects.length * 0.7));
-    rects.forEach((r) => {
-      const x = (r.left + r.width / 2 - box.left) * k;
-      const y = (r.top + r.height / 2 - box.top) * k;
-      const s = r.width * k;
-      add('fx-flash', x, y, s * 1.5, [
-        { transform: 'translate(-50%,-50%) scale(.15)', opacity: 1 },
-        { transform: 'translate(-50%,-50%) scale(1)', opacity: 0.95, offset: 0.25 },
-        { transform: 'translate(-50%,-50%) scale(1.5)', opacity: 0 },
-      ], { duration: 650, easing: 'cubic-bezier(.2,.7,.3,1)' });
-      add('fx-ring', x, y, s * 0.6, [
-        { transform: 'translate(-50%,-50%) scale(.2)', opacity: 0.9 },
-        { transform: 'translate(-50%,-50%) scale(4.5)', opacity: 0 },
-      ], { duration: 900, easing: 'cubic-bezier(.1,.8,.2,1)' });
-      for (let i = 0; i < 5; i++) {
-        const a = rand(0, Math.PI * 2);
-        const d = rand(0, s * 0.25);
-        add('fx-fire', x + Math.cos(a) * d, y + Math.sin(a) * d, s * rand(0.35, 0.6), [
-          { transform: 'translate(-50%,-50%) scale(.1)', opacity: 1 },
-          { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.35 },
-          { transform: `translate(-50%,-50%) translateY(${-rand(20, 60)}px) scale(1.3)`, opacity: 0 },
-        ], { duration: rand(700, 1000), delay: rand(0, 120), easing: 'cubic-bezier(.2,.8,.3,1)' });
-      }
-      for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 2 + rand(-0.15, 0.15);
-        const d = rand(s * 0.6, s * 1.4);
-        add('fx-spark', x, y, 0, [
-          { transform: `translate(-50%,-50%) rotate(${a}rad) translateX(${s * 0.1}px) scaleX(.4)`, opacity: 1 },
-          { transform: `translate(-50%,-50%) rotate(${a}rad) translateX(${d}px) scaleX(1)`, opacity: 0 },
-        ], { duration: rand(450, 750), easing: 'cubic-bezier(.1,.7,.3,1)' });
-      }
-      for (let i = 0; i < 12; i++) {
-        const a = rand(-Math.PI * 0.95, -Math.PI * 0.05);
-        const v = rand(s * 0.5, s * 1.3);
-        const dx = Math.cos(a) * v;
-        const dy = Math.sin(a) * v;
-        const spin = rand(-540, 540);
-        add(i % 3 ? 'fx-bit' : 'fx-bit paper', x, y, 0, [
-          { transform: 'translate(-50%,-50%) translate(0,0) rotate(0deg)', opacity: 1 },
-          { transform: `translate(-50%,-50%) translate(${dx}px,${dy}px) rotate(${spin / 2}deg)`, opacity: 1, offset: 0.45 },
-          { transform: `translate(-50%,-50%) translate(${dx * 1.5}px,${dy + H * 0.5}px) rotate(${spin}deg)`, opacity: 0 },
-        ], { duration: rand(1100, 1600), easing: 'cubic-bezier(.25,.6,.6,1)' });
-      }
-      for (let i = 0; i < smokeCount; i++) {
-        const a = (i / smokeCount) * Math.PI * 2 + rand(-0.3, 0.3);
-        const d = rand(0.18, 0.5) * reach;
-        const dx = Math.cos(a) * d;
-        const dy = Math.sin(a) * d * 0.8 - rand(20, 80);
-        add('fx-smoke', x, y, rand(0.22, 0.36) * reach, [
-          { transform: 'translate(-50%,-50%) translate(0,0) scale(.15)', opacity: 0 },
-          { transform: `translate(-50%,-50%) translate(${dx * 0.45}px,${dy * 0.45}px) scale(.85)`, opacity: 0.92, offset: 0.25 },
-          { transform: `translate(-50%,-50%) translate(${dx * 0.75}px,${dy * 0.75}px) scale(1.15)`, opacity: 0.75, offset: 0.6 },
-          { transform: `translate(-50%,-50%) translate(${dx}px,${dy - 40}px) scale(1.4)`, opacity: 0 },
-        ], { duration: rand(2600, 3400), delay: rand(60, 220), easing: 'cubic-bezier(.16,1,.3,1)' });
-      }
-    });
-    // Shake the matchup, not #game-view: a transform there would make the fixed fx layer and flyer relative to
-    // it (clipping them to its width) until the shake ended.
-    $('matchup-view').animate([
-      { transform: 'translate(0,0)' }, { transform: 'translate(-6px,3px)' }, { transform: 'translate(5px,-4px)' },
-      { transform: 'translate(-3px,2px)' }, { transform: 'translate(2px,-1px)' }, { transform: 'translate(0,0)' },
-    ], { duration: 420, easing: 'ease-out' });
-    fxTimer = setTimeout(clearFx, 4000);
-  }
-
-  // The winning label flies from the bundle, through the smoke, to the middle of the screen; then who wrote
-  // it and the points. from: where each label was on its bundle (screen rects), to animate from.
-  function showFlyer(m, winners, from) {
-    const flyer = $('flyer');
-    // With a comic, the winner sits at the bottom of the screen (under the docked comic) so the strip stays visible.
-    flyer.classList.toggle('below', !!m.comic);
-    const cards = winners.map((i) => {
-      const a = m.answers[i];
-      const pts = m.practice ? '' : ` <b>+${a.points || 0}</b>`;
-      return `<div class="fly-card"><span class="dyn-label"><span class="dyn-text">${esc(a.text)}</span></span>
-        <span class="fly-by">${a.author ? `${avatarImg(a.author.name, '', a.author.color)}${esc(nameOf(a.author))}` : ''}${pts}</span></div>`;
-    }).join('');
-    const kicker = m.practice ? 'Practice round'
-      : m.cleanSweep ? `Clean sweep! +${Engine.CLEAN_SWEEP_BONUS} bonus`
-        : winners.length > 2 ? `A ${winners.length}-way tie` : winners.length > 1 ? "It's a tie" : 'The winner';
-    flyer.innerHTML = `<p class="fly-kicker${m.cleanSweep ? ' sweep' : ''}">${kicker}</p>${cards}`;
-    flyer.classList.toggle('multi', winners.length > 1);
-    flyer.classList.remove('show', 'animate');
-    $('matchup-view').classList.add('flying');
-    void flyer.offsetWidth;
-    flyer.classList.add('show');
-    if (!from || reduceMotion()) return;
-    flyer.classList.add('animate');
-    const box = flyer.getBoundingClientRect();
-    const k = flyer.offsetWidth / (box.width || 1);
-    flyer.querySelectorAll('.fly-card .dyn-label').forEach((lab, j) => {
-      const a = from[j];
-      if (!a) return;
-      const b = lab.getBoundingClientRect();
-      const dx = (a.left + a.width / 2 - (b.left + b.width / 2)) * k;
-      const dy = (a.top + a.height / 2 - (b.top + b.height / 2)) * k;
-      const sc = a.width / (b.width || 1);
-      lab.animate([
-        { transform: `translate(${dx}px,${dy}px) scale(${sc}) rotate(-2deg)` },
-        { transform: `translate(${dx * 0.35}px,${dy * 0.35 - 40}px) scale(${(sc + 1.1) / 2}) rotate(4deg)`, offset: 0.4 },
-        { transform: 'translate(0,-8px) scale(1.04) rotate(-2.5deg)', offset: 0.8 },
-        { transform: 'translate(0,0) scale(1) rotate(-1.5deg)' },
-      ], { duration: 1100, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'backwards' });
-    });
-  }
-
-  // ---------- Scoreboard ----------
-  let nextRoundTimer = null;
-  function showStandings(p) {
-    const last = p.round >= p.rounds;
-    $('standings-kicker').textContent = `Round ${p.round} of ${p.rounds}`;
-    $('standings-title').textContent = last ? 'Final scores' : 'Scoreboard';
-    $('standings-table').innerHTML = p.roundResults.map((r, i) => `<div class="standing" style="--pc:${r.color};animation-delay:${0.08 * i}s">`
-      + `<span class="pl">${i + 1}</span>${avatarImg(r.name, 'st-av', r.color)}<span class="nm">${esc(r.id === state.playerId ? `${r.name} (You)` : r.name)}</span>`
-      + `<span class="gain">+${r.gained}</span><span class="tot">${r.total}</span></div>`).join('');
-    $('standings-next').textContent = last ? 'And the winner is...' : (p.round + 1 === p.rounds ? 'Next up: the final!' : `Round ${p.round + 1} is next: fresh prompts.`);
-    renderNextRound(p);
-    $('standings-overlay').classList.add('show');
-  }
-  function renderNextRound(p) {
-    const box = $('next-round');
-    const between = p.round < p.rounds && Array.isArray(p.nextPlayers);
-    box.hidden = !between;
-    clearInterval(nextRoundTimer);
-    if (!between) return;
-    const amPlayer = p.nextPlayers.includes(state.playerId);
-    const ready = p.nextReady || [];
-    const imIn = ready.includes(state.playerId);
-    const btn = $('next-round-btn');
-    btn.hidden = !amPlayer;
-    btn.disabled = imIn;
-    btn.textContent = imIn ? "You're in ✓" : 'Play next round';
-    const tick = () => {
-      if (state.phase !== p) return clearInterval(nextRoundTimer);
-      const secs = Math.max(0, Math.ceil((p.standingsEndsAt - net.hostNow()) / 1000));
-      const waiting = p.nextPlayers.length - ready.length;
-      const who = `${ready.length} of ${p.nextPlayers.length} in`;
-      $('next-round-status').innerHTML = amPlayer && !imIn
-        ? `${who} · <b>${secs}s</b> to opt in, or you sit out the rest`
-        : `${who} · starts in <b>${secs}s</b>${waiting ? ` or when the other ${waiting === 1 ? 'player is' : `${waiting} players are`} in` : ''}`;
-    };
-    tick();
-    nextRoundTimer = setInterval(tick, 250);
-  }
-  $('next-round-btn').addEventListener('click', () => {
+  // The clock: the lock-in countdown ticks, then the buzzer; the leaderboard counts down to the next round.
+  function tickClock() {
     const p = state.phase;
-    if (!p || p.phase !== 'standings') return;
-    $('next-round-btn').disabled = true;
-    net.emit('input', { type: 'nextRound', round: p.round });
-    playSfx('submit');
-  });
+    const clock = $('clock');
+    if (!p || state.away || $('stage').hidden) { clock.textContent = ''; return; }
+    const left = Math.max(0, p.phaseEndsAt - net.hostNow());
+    const secs = Math.ceil(left / 1000);
+    if (p.phase === 'lockin' || p.phase === 'prompt') {
+      clock.textContent = String(secs);
+      clock.classList.toggle('panic', p.phase === 'lockin' && secs <= 3);
+      if (p.phase === 'lockin' && secs !== round.lastSec && secs >= 1 && secs <= 5 && left > 0) play('tick', secs);
+      round.lastSec = p.phase === 'lockin' ? secs : null;
+      if (p.phase === 'lockin' && left <= 0) snapNow();
+    } else {
+      clock.textContent = '';
+      clock.classList.remove('panic');
+    }
+    if (p.phase === 'leaderboard' && $('standings-overlay').classList.contains('show')) {
+      $('standings-next').textContent = p.round >= p.rounds ? 'Final results coming up...' : `Next round in ${Math.max(1, secs)}...`;
+    }
+  }
+  setInterval(tickClock, 100);
+
+  // ---------- The reveal: faces drop onto the scale, the average slides in, then the outcome and points ----------
+  const BASE_SIZE = () => (window.matchMedia('(max-width: 640px)').matches ? 52 : 68);
+  const htmlZoom = () => parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+  // Faces within ±4 (or close enough to overlap on this screen) stack upwards so nobody's hidden; shrink them if
+  // the stack would be too tall for the lane.
+  function stackFaces(entries) {
+    const z = htmlZoom();
+    const trackW = $('scale').getBoundingClientRect().width / z || 800;
+    $('lane').style.height = '';
+    const laneH = $('lane').getBoundingClientRect().height / z || 230;
+    const minSize = BASE_SIZE() * 0.68;
+    let size = BASE_SIZE();
+    let levels;
+    for (;;) {
+      const step = size * 1.18;
+      const gap = Math.max(4, ((size + 6) / trackW) * 100);
+      const placed = [];
+      levels = entries.map((e) => {
+        let lvl = 0;
+        while (placed.some((o) => o.lvl === lvl && Math.abs(o.x - e.position) < gap)) lvl += 1;
+        placed.push({ lvl, x: e.position });
+        return lvl;
+      });
+      const top = Math.max(0, ...levels) * step + size + 26;
+      if (top <= laneH || size <= minSize) {
+        $('faces').style.setProperty('--size', `${size.toFixed(1)}px`);
+        $('faces').style.setProperty('--step', `${step.toFixed(1)}px`);
+        // A big pile on one spot: the lane grows rather than the faces getting tiny.
+        if (top > laneH) $('lane').style.height = `${Math.ceil(top)}px`;
+        return levels;
+      }
+      size = Math.max(minSize, size * 0.88);
+    }
+  }
+  const faceHtml = (e) => (e.snapshot ? `<img src="${esc(e.snapshot)}" alt="">` : avatarImg(e.name));
+  function badgeFor(e) {
+    if (e.taxed) return { cls: 'tax', text: e.points ? `+${e.points} −100` : '−100' };
+    return e.points ? { cls: '', text: `+${e.points}` } : { cls: 'zero', text: '+0' };
+  }
+  function outcomeText(r) {
+    const taxed = r.entries.filter((e) => e.taxed).length;
+    const tax = taxed ? ` Fence sitters lose 100.` : '';
+    if (r.outcome === 'jackpot') return { cls: 'jackpot', title: '50/50 Split Jackpot!', sub: `+800 for everyone off the fence.${tax}` };
+    if (r.outcome === 'majority') {
+      const yes = r.winningSide === 'yes';
+      return { cls: `majority-${r.winningSide}`, title: `Majority says ${yes ? 'YES' : 'NO'}!`, sub: `+400 for the ${yes ? 'yes' : 'no'} side.${tax}` };
+    }
+    if (r.outcome === 'empty') return { cls: 'empty', title: 'Nobody picked a side!', sub: 'No faces, no points.' };
+    const all = taxed && taxed === r.entries.length;
+    return { cls: 'none', title: all ? 'Everyone sat on the fence!' : 'Dead heat!', sub: all ? 'Fence sitters lose 100.' : `No majority, no points.${tax}` };
+  }
+
+  function showReveal(r, animate) {
+    clearRoundTimers();
+    round.revealKey = round.key;
+    const k = animate && !reduceMotion() ? 1 : 0;
+    const sounds = animate;
+    const entries = r.entries.slice().sort((a, b) => a.position - b.position);
+    const levels = stackFaces(entries);
+    $('placed').replaceChildren();
+    $('banner').hidden = true;
+    $('avg').hidden = true;
+    const tokens = entries.map((e, i) => {
+      const t = document.createElement('div');
+      t.className = `token${k ? ' drop' : ''}`;
+      t.style.setProperty('--pc', e.color);
+      t.style.setProperty('--x', e.position);
+      t.style.setProperty('--lvl', levels[i]);
+      t.style.setProperty('--d', `${(0.2 + i * 0.15).toFixed(2)}s`);
+      t.innerHTML = `<span class="pin" aria-hidden="true"></span><div class="face">${faceHtml(e)}</div><span class="tag">${esc(e.id === state.playerId ? 'You' : e.name)}</span>`;
+      t.title = `${e.name}: ${e.position}`;
+      return t;
+    });
+    $('faces').replaceChildren(...tokens);
+    if (sounds) entries.forEach((e, i) => later(k * (200 + i * 150 + 450), () => play('plop', i)));
+    const landed = k * (200 + entries.length * 150 + 750 + 250);
+    const sat = (r.sitOut || []).map((m) => (m.id === state.playerId ? 'You' : m.name));
+    $('stage-help').innerHTML = sat.length ? `Sat out: ${esc(sat.join(', '))}` : '';
+    // The room average
+    later(landed, () => {
+      if (r.mean === null || r.mean === undefined) return;
+      const avg = $('avg');
+      avg.style.setProperty('--x', k ? 50 : r.mean);
+      avg.hidden = false;
+      $('avg-num').textContent = Math.round(r.mean);
+      if (k) requestAnimationFrame(() => requestAnimationFrame(() => avg.style.setProperty('--x', r.mean)));
+      if (sounds) play('slide');
+    });
+    // The outcome
+    const out = outcomeText(r);
+    later(landed + k * 1100, () => {
+      const b = $('banner');
+      b.className = `banner ${out.cls}`;
+      b.innerHTML = `${esc(out.title)}<small>${esc(out.sub)}</small>`;
+      b.hidden = false;
+      if (k) replay(b, 'banner');
+      if (sounds) play(r.outcome === 'jackpot' ? 'jackpot' : r.outcome === 'majority' ? 'majority' : 'bonk');
+      const mine = r.entries.find((e) => e.id === state.playerId);
+      announce(`${out.title} ${out.sub}${r.mean !== null ? ` Room average ${Math.round(r.mean)}.` : ''}${mine ? ` You placed at ${mine.position} and ${mine.change >= 0 ? 'gained' : 'lost'} ${Math.abs(mine.change)}.` : ''}`);
+      if (sounds && r.outcome === 'jackpot') confetti();
+    });
+    // Points over each face
+    later(landed + k * 1800, () => {
+      tokens.forEach((t, i) => {
+        const e = entries[i];
+        const badge = badgeFor(e);
+        t.insertAdjacentHTML('beforeend', `<span class="pts ${badge.cls}">${badge.text}</span>`);
+        if (r.loneWolf === e.id) t.classList.add('wolf');
+      });
+      if (sounds) {
+        play('points');
+        if (entries.some((e) => e.taxed) && r.outcome !== 'none') later(k * 250, () => play('bonk'));
+      }
+    });
+    // The lone wolf spotlight
+    const wolf = r.loneWolf && r.entries.find((e) => e.id === r.loneWolf);
+    if (wolf && sounds) {
+      later(landed + k * 2900, () => {
+        $('spot-face').style.setProperty('--pc', wolf.color);
+        $('spot-face').innerHTML = faceHtml(wolf);
+        $('spot-name').textContent = wolf.id === state.playerId ? 'You!' : wolf.name;
+        $('spotlight').classList.add('show');
+        play('loneWolf');
+        announce(`Lone wolf: ${wolf.name} stands alone and earns 300.`);
+        later(3000, () => $('spotlight').classList.remove('show'));
+      });
+    }
+  }
+
+  // ---------- Leaderboard ----------
+  function showStandings(p) {
+    const totals = (p.totals || []).slice().sort((a, b) => b.total - a.total || (a.number || 0) - (b.number || 0));
+    const changes = new Map(((p.result && p.result.entries) || []).map((e) => [e.id, e.change]));
+    const key = `${round.key}:board`;
+    $('standings-kicker').textContent = `After round ${p.round} of ${p.rounds}`;
+    $('standings-title').textContent = p.round >= p.rounds ? 'Final scores' : 'Leaderboard';
+    if ($('standings-overlay').dataset.key !== key) {
+      $('standings-overlay').dataset.key = key;
+      let place = 0;
+      $('standings-table').replaceChildren(...totals.map((t, i) => {
+        if (!i || t.total !== totals[i - 1].total) place = i + 1;
+        const ch = changes.get(t.id);
+        const row = document.createElement('div');
+        row.className = `standing${place === 1 && t.total > 0 ? ' lead' : ''}`;
+        row.style.animationDelay = `${i * 0.06}s`;
+        const gain = ch === undefined ? { cls: 'none', text: 'sat out' } : ch > 0 ? { cls: '', text: `+${ch}` } : ch < 0 ? { cls: 'down', text: `−${-ch}` } : { cls: 'none', text: '+0' };
+        row.innerHTML = `<span class="pl">${place}</span>${avatarImg(t.name, 'st-av', t.color)}<span class="nm">${esc(t.id === state.playerId ? `${t.name} (you)` : t.name)}</span><span class="gain ${gain.cls}">${gain.text}</span><span class="tot">${t.total}</span>`;
+        return row;
+      }));
+      const lead = totals[0];
+      announce(`Leaderboard. ${totals.map((t) => `${t.name} ${t.total}`).join(', ')}.`);
+      if (lead) play('whoop');
+    }
+    $('standings-overlay').classList.add('show');
+    tickClock();
+  }
 
   // ---------- Results ----------
   function updateResultsButtons() {
@@ -1555,9 +1025,9 @@
   function showResults({ standings, winnerIds }) {
     clearGameScreens();
     const winners = standings.filter((r) => winnerIds.includes(r.id));
-    let title = standings.length === 1 ? 'Practice over. Invite some mates to score points!' : 'Nobody scored... what a dud!';
-    if (winners.length === 1) title = winners[0].id === state.playerId ? 'You blew up the competition!' : `${winners[0].name} blew up the competition!`;
-    else if (winners.length > 1) title = `It's a tie! ${winners.map((w) => nameOf(w)).join(' & ')} share the glory!`;
+    let title = standings.length === 1 ? 'Practice over. Invite some mates to split the room!' : 'Nobody scored... all fence, no fun!';
+    if (winners.length === 1) title = winners[0].id === state.playerId ? 'You read the room best!' : `${winners[0].name} read the room best!`;
+    else if (winners.length > 1) title = `It's a tie! ${winners.map((w) => nameOf(w)).join(' & ')} share the crown!`;
     $('results-title').textContent = title;
     const places = standings.map((r, i) => (i && r.total === standings[i - 1].total ? null : i + 1));
     for (let i = 1; i < places.length; i++) if (places[i] === null) places[i] = places[i - 1];
@@ -1577,53 +1047,15 @@
     updateResultsButtons();
     $('results-overlay').classList.add('show');
     if (winners.length) confetti();
-    // The clap always; the winner voiceover only when there's a real winner among 2 or more players (not solo).
-    playWinnerSounds(winners.length && standings.length > 1 ? state.over && state.over.winnerVo : null);
-  }
-
-  // The podium: a golf clap, then a winner voiceover a couple of seconds in (the clap dips under it). The host
-  // picks which voiceover so the whole room hears the same one.
-  const WINNER_VO_DELAY = 2.2;
-  let podiumSounds = [];
-  function stopPodiumSounds() {
-    podiumToken += 1;
-    podiumSounds.forEach((s) => { try { s.stop(); } catch { /* done */ } });
-    podiumSounds = [];
-  }
-  // Waits for the clap and voiceover if they're still loading, and wakes the audio up if the browser paused it,
-  // so the voiceover always plays (as long as sound effects are on).
-  let podiumToken = 0;
-  async function playWinnerSounds(n) {
-    stopPodiumSounds();
-    const token = ++podiumToken;
-    const a = getAudioCtx();
-    if (!a) return;
-    if (a.state !== 'running') await a.resume().catch(() => {});
-    const voName = n ? `winner-vo-0${Math.min(Engine.WINNER_VOS, Math.max(1, n))}` : null;
-    const [clap, vo] = await Promise.all([loadSample('golf-clap'), voName ? loadSample(voName) : null]);
-    if (token !== podiumToken || a.state !== 'running') return;
-    const t = a.currentTime + 0.05;
-    const clapGain = a.createGain();
-    clapGain.connect(sfxGain);
-    if (vo) {
-      const v = t + WINNER_VO_DELAY;
-      clapGain.gain.setValueAtTime(1, v - 0.2);
-      clapGain.gain.linearRampToValueAtTime(0.25, v + 0.15);
-    }
-    [[clap, t, clapGain], [vo, t + WINNER_VO_DELAY, sfxGain]].forEach(([buf, at, dest]) => {
-      if (!buf) return;
-      const src = a.createBufferSource();
-      src.buffer = buf;
-      src.connect(dest);
-      src.start(at);
-      podiumSounds.push(src);
-    });
+    // The golf clap always; the crowd cheers too when there's a real winner among 2 or more players.
+    Audio.podium(winners.length > 0 && standings.length > 1);
+    announce(`${title} ${standings.map((r) => `${r.name} ${r.total}`).join(', ')}.`);
   }
 
   function confetti(emoji) {
     const box = $('confetti');
     if (reduceMotion()) return;
-    const colours = ['#e04a35', '#ffc94a', '#fffdf8', '#f08a24', '#7cc6a4'];
+    const colours = ['#ff4f7b', '#ffd23f', '#fffdf8', '#2ee59d', '#41d3ff'];
     for (let i = 0; i < (emoji ? 60 : 140); i++) {
       const c = document.createElement('div');
       c.className = emoji ? 'confetto emoji' : 'confetto';
@@ -1640,9 +1072,14 @@
     setTimeout(() => box.replaceChildren(), 5600);
   }
 
-  if (DEBUG) window.__decimatesDebug = { state, net, getAudioCtx, explode, showFlyer, mu, samples, fuseHiss, get podiumSounds() { return podiumSounds; }, get intro() { return intro; } };
+  if (DEBUG) {
+    window.__pickymatesDebug = { state, net, round, Audio, Camera, setPos, snapNow };
+    $('debug-info').hidden = false;
+    setInterval(() => { $('debug-info').textContent = `${state.playerId || '-'} ${state.phase ? state.phase.phase : '-'} r${round.num} pos ${round.pos}`; }, 500);
+  }
 
   buildSlots();
   renderSlots();
   enterRoomFromUrl();
 })();
+

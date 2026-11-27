@@ -3,29 +3,27 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Decimates</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%A7%A8%3C/text%3E%3C/svg%3E">
+  <title>Pickymates</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%A4%94%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Schoolbell&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Bungee&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/base.css?v=__BUILD__">
   <link rel="stylesheet" href="css/lobby.css?v=__BUILD__">
-  <link rel="stylesheet" href="css/game.css?v=__BUILD__">
-  <link rel="stylesheet" href="css/matchup.css?v=__BUILD__">
+  <link rel="stylesheet" href="css/scale.css?v=__BUILD__">
   <link rel="stylesheet" href="css/overlays.css?v=__BUILD__">
 </head>
 <body>
-  <div class="hypno" aria-hidden="true"><svg viewBox="-1700 -1700 3400 3400"><path id="hypno-path" fill="none" stroke="currentColor"/></svg></div>
   <header>
-    <h1 id="logo"><img class="logo-img" src="img/logo.svg" alt="Decimates" width="148" height="39"></h1>
-    <p class="subtitle">Write the funniest answer. Win the vote. Blow up the competition.</p>
+    <h1 class="logo" id="logo" aria-label="Pickymates"><span class="logo-picky" aria-hidden="true">PICKY</span><span class="logo-mates" aria-hidden="true">mates</span></h1>
+    <p class="subtitle">Hard no or hard yes? Pick a side, pull a face, split the room.</p>
   </header>
 
   <div class="overlay" id="name-overlay">
     <form class="card name-card" id="name-form">
-      <p class="kicker">Welcome to Decimates</p>
+      <p class="kicker">Welcome to Pickymates</p>
       <p class="big-title">Your name</p>
-      <input type="text" id="name-modal-input" maxlength="16" placeholder="Captain Kaboom" autocomplete="nickname" autocapitalize="words" spellcheck="false" aria-label="Your name">
+      <input type="text" id="name-modal-input" maxlength="16" placeholder="Fence Sitter" autocomplete="nickname" autocapitalize="words" spellcheck="false" aria-label="Your name">
       <button class="btn" type="submit">Let's go</button>
     </form>
   </div>
@@ -44,13 +42,21 @@
     <p class="hint" id="connecting-hint" style="display:none;">Connecting...</p>
 
     <div id="room-view" style="display:none;">
-      <p class="rules-line">Practise solo or play with up to 8 mates. Write jokes, go head to head, and the room votes. The winning joke <b>goes off</b>.</p>
+      <div class="cam-check">
+        <div class="cam-face" id="cam-face"><canvas id="lobby-cam" width="160" height="160" aria-hidden="true"></canvas><span class="cam-fallback" id="cam-fallback"></span></div>
+        <div class="cam-copy">
+          <p class="cam-title">Your mugshot</p>
+          <p class="cam-status" id="cam-status">Your camera snaps your reaction at the buzzer each round. Only that one photo is shared.</p>
+          <button class="btn small yellow" id="cam-btn" type="button">Turn camera on</button>
+        </div>
+      </div>
+      <p class="rules-line">Play solo or with up to 8 mates. Slide your face from <b>Hard no</b> to <b>Hard yes</b>, side with the room, and <b>never sit on the fence</b>.</p>
       <button class="btn" id="start-btn">Start game</button>
-      <button class="btn yellow" id="rejoin-btn" style="display:none;">Back to the show</button>
+      <button class="btn yellow" id="rejoin-btn" style="display:none;">Back to the game</button>
       <p class="wait-msg" id="wait-msg"></p>
       <button class="btn ghost link-only" id="home-btn">Create or join a new room</button>
       <p class="hint" id="reconnect-hint" style="display:none;"></p>
-      <!-- Room code details are hidden for link rooms like /decimates/mate -->
+      <!-- Room code details are hidden for link rooms like /pickymates/mate -->
       <div class="room-details">
         <div class="room-label">Room code</div>
         <div class="room-display" id="room-code-txt">----</div>
@@ -58,72 +64,76 @@
           <input type="text" id="share-link" readonly aria-label="Invite link">
           <button class="btn yellow small" id="copy-btn">Copy link</button>
         </div>
-        <p class="hint">Send this link to your mates. They join straight away, no code needed. Anyone after the first 8 joins the crowd and votes.</p>
+        <p class="hint">Send this link to your mates. They join straight away, no code needed. Anyone after the first 8 joins the crowd and watches.</p>
         <button class="btn ghost" id="leave-btn">Leave room</button>
       </div>
     </div>
 
     <p class="error" id="error-msg" role="alert"></p>
   </div>
-  <p class="credits" id="credits">Avatars: <a href="https://www.dicebear.com/styles/initial-face/" target="_blank" rel="noopener">Initial Face</a> by <a href="https://www.dicebear.com" target="_blank" rel="noopener">DiceBear</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a>. Comics: Buck Ryan, public domain.</p>
+  <p class="credits" id="credits">Avatars: <a href="https://www.dicebear.com/styles/initial-face/" target="_blank" rel="noopener">Initial Face</a> by <a href="https://www.dicebear.com" target="_blank" rel="noopener">DiceBear</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a>.</p>
 
   <div id="game-view">
     <div class="hud">
       <button type="button" class="icon-btn" id="game-home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h5v-6h3v6h5V9.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="hud-centre" id="chips"></div>
       <div class="hud-right">
+        <button type="button" class="icon-btn" id="cam-toggle" aria-pressed="false" aria-label="Camera" title="Camera on/off">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/><path class="off-slash" d="M3 3l18 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        </button>
         <button type="button" class="icon-btn" id="sfx-toggle" aria-pressed="true" aria-label="Sound effects and voice" title="Sound effects on/off">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="on-waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off-slash" d="M3 3l18 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
         </button>
       </div>
     </div>
 
-    <!-- Writing: your prompts, a box each, a stock joke button each -->
-    <div class="write-view" id="write-view" hidden>
-      <div class="write-head">
-        <div class="write-round" id="write-round"></div>
-        <div class="write-clock" id="write-clock" aria-live="off">90</div>
+    <!-- A round: the statement, the scale, and everyone's faces on it at the reveal -->
+    <section class="stage" id="stage" hidden>
+      <div class="stage-head">
+        <p class="stage-round" id="stage-round"></p>
+        <p class="stage-phase" id="stage-phase"></p>
+        <div class="clock" id="clock" aria-hidden="true"></div>
       </div>
-      <div class="card write-card" id="write-form">
-        <div id="write-prompts"></div>
-        <button class="btn" id="write-done">Light the fuse</button>
-        <button class="btn ghost" id="write-edit" hidden>Edit my jokes</button>
-        <p class="write-status" id="write-status"></p>
-      </div>
-      <div class="card write-watch" id="write-watch" hidden>
-        <p class="kicker" id="watch-kicker">Writing time</p>
-        <p class="big-title">The players are writing...</p>
-        <p class="hint">Get ready to vote for the funniest.</p>
-      </div>
-      <div class="writers" id="writers"></div>
-    </div>
+      <div class="statement" id="statement"><p id="statement-text"></p></div>
 
-    <!-- A matchup: the prompt, the answers on dynamite, votes, then the winner explodes -->
-    <div class="matchup-view" id="matchup-view" hidden>
-      <div class="mu-count" id="mu-count"></div>
-      <div class="mu-prompt" id="mu-prompt">
-        <p class="mu-prompt-text" id="mu-prompt-text"></p>
-        <figure class="mu-comic" id="mu-comic" hidden>
-          <img id="mu-comic-img" alt="A Buck Ryan comic strip to caption">
-          <figcaption id="mu-comic-note"></figcaption>
-        </figure>
+      <div class="scale" id="scale-box">
+        <div class="lane" id="lane">
+          <div class="faces" id="faces"></div>
+          <div class="avg-mark" id="avg" hidden><span class="avg-label">Room average <b id="avg-num"></b></span></div>
+        </div>
+        <div class="track" id="scale" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"
+          aria-valuetext="Not placed yet" aria-label="Your position, from Hard no (0) to Hard yes (100)" aria-disabled="true">
+          <span class="zone zone-no" aria-hidden="true"></span>
+          <span class="zone zone-fence" aria-hidden="true"><b>FENCE</b></span>
+          <span class="zone zone-yes" aria-hidden="true"></span>
+          <span class="ticks" aria-hidden="true"><i style="left:0%"></i><i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i><i style="left:100%"></i></span>
+        </div>
+        <div class="scale-ends" aria-hidden="true">
+          <span class="end-no">HARD NO <small>0</small></span>
+          <span class="end-yes"><small>100</small> HARD YES</span>
+        </div>
       </div>
-      <div class="mu-answers" id="mu-answers"></div>
-      <div class="mu-footer">
-        <p class="mu-help" id="mu-help"></p>
-        <button class="btn" id="mu-cast" hidden>Cast my votes</button>
-        <div class="mu-timer" aria-hidden="true"><i id="mu-timer-bar"></i></div>
-        <p class="mu-voted" id="mu-voted"></p>
+
+      <p class="stage-help" id="stage-help"></p>
+      <div class="placed" id="placed"></div>
+      <div class="banner" id="banner" hidden></div>
+    </section>
+
+    <div class="flash" id="flash" aria-hidden="true"></div>
+
+    <div class="overlay spotlight" id="spotlight" aria-hidden="true">
+      <div class="spot-card">
+        <p class="spot-kicker">Lone Wolf</p>
+        <div class="spot-face" id="spot-face"></div>
+        <p class="spot-name" id="spot-name"></p>
+        <p class="spot-points">+300 for standing alone</p>
       </div>
     </div>
-
-    <div class="fx" id="fx" aria-hidden="true"></div>
-    <div class="flyer" id="flyer" aria-live="polite"></div>
 
     <div class="overlay intro-overlay" id="intro-overlay">
       <div class="card intro-card">
-        <p class="kicker" id="intro-kicker">How to play</p>
-        <p class="big-title" id="intro-title">Decimates</p>
+        <p class="kicker">How to play</p>
+        <p class="big-title">Pickymates</p>
         <ul class="intro-rules" id="intro-rules"></ul>
         <p class="intro-cta" id="intro-cta"></p>
         <div class="intro-bar" aria-hidden="true"><i id="intro-progress"></i></div>
@@ -133,14 +143,10 @@
 
     <div class="overlay" id="standings-overlay">
       <div class="card">
-        <p class="kicker" id="standings-kicker">Scoreboard</p>
-        <p class="big-title" id="standings-title">Scoreboard</p>
+        <p class="kicker" id="standings-kicker">Leaderboard</p>
+        <p class="big-title" id="standings-title">Leaderboard</p>
         <div class="standings" id="standings-table"></div>
         <p class="hint" id="standings-next"></p>
-        <div class="next-round" id="next-round" hidden>
-          <button class="btn" id="next-round-btn">Play next round</button>
-          <p class="next-round-status" id="next-round-status"></p>
-        </div>
       </div>
     </div>
 
@@ -158,14 +164,18 @@
     </div>
   </div>
 
+  <div class="sr-only" id="live" aria-live="polite" aria-atomic="true"></div>
   <div id="confetti"></div>
   <pre id="debug-info" hidden></pre>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="js/config.js?v=__BUILD__"></script>
-  <script src="js/prompts.js?v=__BUILD__"></script>
+  <script src="js/statements.js?v=__BUILD__"></script>
+  <script src="js/scoring.js?v=__BUILD__"></script>
   <script src="js/engine.js?v=__BUILD__"></script>
   <script src="js/net.js?v=__BUILD__"></script>
+  <script src="js/camera.js?v=__BUILD__"></script>
+  <script src="js/audio.js?v=__BUILD__"></script>
   <script src="js/client.js?v=__BUILD__"></script>
 </body>
 </html>

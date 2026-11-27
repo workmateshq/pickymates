@@ -1,26 +1,28 @@
-/* Decimates: base styles. Dark, clean panels over a slow hypnotic spiral; red dynamite, warm spark gold
-   and paper-white joke labels are the only loud colours. */
+/* Pickymates: base styles. A bright arcade look: deep violet, chunky shadows, hot pink HARD NO, mint HARD YES
+   and a gold fence. */
 html { zoom: 0.9; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
-  --bg: #120e0d;
-  --panel: rgba(28, 22, 21, 0.86);
-  --panel-2: rgba(255, 255, 255, 0.04);
-  --line: rgba(255, 255, 255, 0.09);
-  --line-2: rgba(255, 255, 255, 0.18);
-  --text: #f5efe7;
-  --muted: #a39890;
-  --ink: #1d1410; /* outlines and text on paper */
+  --bg: #1c1247;
+  --panel: rgba(44, 31, 104, 0.9);
+  --panel-2: rgba(255, 255, 255, 0.06);
+  --line: rgba(255, 255, 255, 0.12);
+  --line-2: rgba(255, 255, 255, 0.24);
+  --text: #fbf7ff;
+  --muted: #b9afe0;
+  --ink: #120b33; /* outlines and text on bright colours */
   --paper: #fffdf8;
-  --red: #e04a35;
-  --red-dark: #b5321f;
-  --gold: #ffc94a;
-  --green: #5fbf8f;
+  --red: #ff4f7b; /* HARD NO, and the main buttons */
+  --red-dark: #d62f5b;
+  --green: #2ee59d; /* HARD YES */
+  --gold: #ffd23f; /* the fence, highlights */
+  --cyan: #41d3ff;
   --ui: 'Archivo', 'Helvetica Neue', system-ui, sans-serif;
-  --hand: 'Schoolbell', 'Chalkboard SE', 'Comic Sans MS', cursive; /* the joke labels, in the case they were typed */
-  --radius: 18px;
-  --shadow: 0 24px 60px rgba(0, 0, 0, 0.45), 0 2px 0 rgba(255, 255, 255, 0.03) inset;
+  --display: 'Bungee', 'Archivo Black', Impact, sans-serif;
+  --radius: 20px;
+  --shadow: 0 6px 0 rgba(10, 5, 36, 0.55), 0 24px 50px rgba(0, 0, 0, 0.35);
   --ease: cubic-bezier(.2, .8, .2, 1);
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
 }
 body {
   color: var(--text);
@@ -35,24 +37,29 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ---------- The hypnotic spiral (drawn by client.js) ---------- */
-.hypno { position: fixed; inset: 0; z-index: -2; pointer-events: none; overflow: hidden; color: rgba(255, 236, 220, 0.035); }
-.hypno svg { position: absolute; left: 50%; top: 50%; width: 260vmax; height: 260vmax; translate: -50% -50%; animation: hypno 12s linear infinite; will-change: transform; }
-@keyframes hypno { to { transform: rotate(360deg); } }
+/* ---------- The background: a soft dotted arcade floor ---------- */
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1.5px, transparent 1.6px);
+  background-size: 26px 26px;
+}
 body::after {
   content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(ellipse at 50% 40%, rgba(224, 74, 53, 0.10) 0, transparent 55%),
-    radial-gradient(ellipse at 50% 50%, transparent 35%, rgba(0, 0, 0, 0.65) 100%);
+    radial-gradient(ellipse at 15% 0%, rgba(255, 79, 123, 0.22) 0, transparent 50%),
+    radial-gradient(ellipse at 85% 100%, rgba(46, 229, 157, 0.18) 0, transparent 50%),
+    radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(5, 2, 20, 0.55) 100%);
 }
-@media (prefers-reduced-motion: reduce) { .hypno svg { animation: none; } }
 body.in-game { padding-top: 12px; }
 body.in-game header { display: none; }
 
 /* ---------- Header ---------- */
 header { text-align: center; margin-bottom: 22px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-#logo { line-height: 0; }
-.logo-img { display: block; width: min(360px, 80vw); height: auto; }
+/* The PICKY-mates badge */
+.logo { display: inline-flex; align-items: stretch; transform: rotate(-3deg); filter: drop-shadow(0 6px 0 rgba(10, 5, 36, 0.6)); user-select: none; margin-bottom: 10px; }
+.logo span { display: flex; align-items: center; line-height: 1; padding: 10px 16px 8px; border: 4px solid var(--ink); }
+.logo-picky { font-family: var(--display); font-weight: 400; font-size: clamp(38px, 8vw, 58px); color: var(--ink); background: var(--gold); border-radius: 16px 0 0 16px; letter-spacing: 0.02em; }
+.logo-mates { font-family: var(--ui); font-weight: 900; font-style: italic; font-size: clamp(30px, 6vw, 44px); color: #fff; background: var(--red); border-left: 0 !important; border-radius: 0 16px 16px 0; letter-spacing: -0.03em; }
 .subtitle { font-size: 15px; font-weight: 600; color: var(--muted); }
 
 /* ---------- Panels and buttons ---------- */
@@ -63,21 +70,22 @@ header { text-align: center; margin-bottom: 22px; display: flex; flex-direction:
 }
 .btn {
   --c: var(--red); --fg: #fff;
+  border: 3px solid var(--ink) !important;
   display: block; width: 100%; margin: 14px 0 0; padding: 14px 18px;
   font-family: var(--ui); font-weight: 800; font-size: 17px; letter-spacing: -0.005em; line-height: 1.15;
   color: var(--fg); background: var(--c); border: 0; border-radius: 12px; cursor: pointer;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset, 0 8px 20px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 5px 0 var(--ink);
   transition: transform 0.15s var(--ease), filter 0.15s, box-shadow 0.15s, background 0.15s;
 }
 .btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
-.btn:active { transform: translateY(1px); filter: brightness(0.96); }
+.btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 .btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .btn.yellow { --c: var(--gold); --fg: var(--ink); }
-.btn.ghost { --c: transparent; --fg: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); font-weight: 700; font-size: 15px; }
+.btn.ghost { --c: transparent; --fg: var(--text); border-color: var(--line-2) !important; box-shadow: none; font-weight: 700; font-size: 15px; }
 .btn.ghost:hover { --c: rgba(255, 255, 255, 0.05); }
 .btn.small { width: auto; display: inline-block; padding: 9px 14px; font-size: 14px; margin: 0; }
 .btn[hidden] { display: none; }
-.btn:disabled { --c: rgba(255, 255, 255, 0.08); --fg: var(--muted); cursor: not-allowed; filter: none; transform: none; box-shadow: none; }
+.btn:disabled { --c: rgba(255, 255, 255, 0.08); --fg: var(--muted); border-color: var(--line) !important; cursor: not-allowed; filter: none; transform: none; box-shadow: none; }
 input[type="text"], textarea {
   width: 100%; padding: 13px 14px; font-family: var(--ui); font-weight: 700; font-size: 18px; text-align: center; color: var(--text);
   background: rgba(0, 0, 0, 0.28); border: 1px solid var(--line-2); border-radius: 12px; margin: 4px 0 0;
@@ -108,8 +116,35 @@ input::placeholder, textarea::placeholder { color: rgba(245, 239, 231, 0.32); }
 .credits { margin: 16px 0 0; font-size: 12px; font-weight: 500; color: var(--muted); text-align: center; }
 .credits a { color: var(--text); }
 body.in-game .credits { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 #debug-info[hidden] { display: none; }
 #debug-info { position: fixed; left: 8px; bottom: 8px; z-index: 60; font: 12px ui-monospace, Menlo, monospace; background: #000; color: #8f8; padding: 6px; }
+
+/* ---------- In-game top bar and player chips ---------- */
+#game-view { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 1100px; position: relative; flex: 1; }
+.hud { width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin-bottom: 10px; }
+.hud-right { display: flex; gap: 8px; }
+.icon-btn {
+  width: 44px; height: 44px; padding: 10px; border-radius: 12px; cursor: pointer; color: var(--text);
+  background: var(--panel); border: 2px solid var(--line-2); transition: background 0.15s, color 0.15s;
+}
+.icon-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.icon-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.icon-btn svg { width: 100%; height: 100%; display: block; }
+.icon-btn .off-slash { display: none; }
+.icon-btn.off { color: var(--muted); }
+.icon-btn.off .off-slash { display: inline; }
+.icon-btn.off .on-waves { display: none; }
+.hud-centre { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.chip-p {
+  display: flex; align-items: center; gap: 7px; padding: 4px 12px 4px 4px; border-radius: 999px;
+  background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; font-weight: 700; white-space: nowrap;
+}
+.chip-p .chip-av { width: 26px; height: 26px; }
+.chip-p .score { font-weight: 900; color: var(--gold); font-variant-numeric: tabular-nums; }
+.chip-p .dot { font-size: 14px; padding-left: 4px; }
+.hud-centre.many { gap: 5px; }
+.hud-centre.many .chip-p .name { max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
 
 /* Phones get full-size layout (the 0.9 zoom is for laptop screens). */
 @media (max-width: 600px) { html { zoom: 1; } body { min-height: 100vh; } }
