@@ -1241,7 +1241,9 @@
     });
     // The outcome
     const out = outcomeText(r);
-    const vo = sounds ? outcomeVo(r) : null;
+    // Solo: nobody to agree or disagree with, so no outcome line from the host.
+    const solo = ((state.phase && state.phase.players) || []).length < 2;
+    const vo = sounds && !solo ? outcomeVo(r) : null;
     // The lone wolf's line goes with the spotlight; the others with the banner.
     if (vo && vo.kind !== 'loneWolf') later(landed + k * 1100 + 350, () => playOutcomeVo(vo.name));
     later(landed + k * 1100, () => {
