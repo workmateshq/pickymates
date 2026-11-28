@@ -704,12 +704,17 @@
       chip.innerHTML = `${avatarImg(m.name, 'chip-av')}<span class="name">${esc(id === state.playerId ? 'You' : m.name)}</span>`;
       return chip;
     })));
+    renderHelp(p);
+  }
+  function renderHelp(p) {
+    const playing = amPlaying(p);
     let help = '';
     if (p.phase === 'prompt') help = playing ? 'Hard no or hard yes? Get ready to pick a side...' : 'Get ready...';
     else if (!playing) help = 'You\'re watching: the players are picking their sides.';
     else if (round.submitted) help = round.pos === null ? 'Too slow! You sat this round out.' : '<b>Locked in!</b> Waiting for the reveal...';
     else if (round.pos === null) help = 'Drag or tap the scale to place your face. <b>Arrow keys</b> work too.';
-    else help = 'Keep sliding until the buzzer. <b>Stay off the fence!</b>';
+    else if (sideOf(round.pos) === 'fence') help = '<b>You\'re on the fence!</b> Pick a side or lose 100.';
+    else help = 'Keep sliding until the buzzer.';
     $('stage-help').innerHTML = help;
   }
 
@@ -761,6 +766,7 @@
     }
     if (prev === null || Math.floor(prev / 5) !== Math.floor(clamped / 5)) play('nudge');
     if (first) renderPicking(state.phase);
+    else renderHelp(state.phase);
     updateScale();
     queueSend();
   }
