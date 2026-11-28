@@ -31,7 +31,7 @@
   const MODES = ['pick', 'split'];
   const SPLIT_ROUNDS = 3;
   const SPLIT_MIN_PLAYERS = 3; // an author and at least two voters
-  const WRITE_MS = 30000; // fill in the blank
+  const WRITE_MS = 40000; // fill in the blank
   const ANSWER_MAX = 70; // characters in a dilemma's blank
   const INTRO_SPLIT_MS = 23000; // how to play "Split the room", over its ~22 s voiceover (the host can skip it)
   const MAX_SNAPSHOT_CHARS = 120000; // a headshot's data: URL (a 160x160 WebP is ~10-25k)
@@ -111,6 +111,7 @@
       this.dilemmaIndex = -1; // split: the one on screen
       this.written = new Set(); // split, writing: who's pressed Done
       this.roundStart = new Map(); // id -> total at the start of the round (the leaderboard's "this round")
+      this.ready = new Set(); // reveal: who's pressed Continue
     }
 
     get rounds() {
@@ -262,10 +263,15 @@
       return false;
     }
 
+    // Continue at the end of a reveal: the host moves on straight away; other players are marked ready, and it
+    // moves on once every player is.
     next(id, msg) {
-      if (this.phase !== 'reveal' || id !== this.hostId) return false;
+      if (this.phase !== 'reveal') return false;
       if (msg.round !== undefined && msg.round !== this.round) return false;
-      this.afterReveal();
+      if (id !== this.hostId && !this.isPlaying(id)) return false;
+      this.ready.add(id);
+      if (id === this.hostId || this.order.every((pid) => !this.members.has(pid) || this.ready.has(pid))) this.afterReveal();
+      else this.broadcastPhase();
       return true;
     }
 
@@ -288,6 +294,7 @@
     }
 
     setPhase(phase, ms, announce = true) {
+      this.ready = new Set();
       this.phase = phase;
       this.phaseMs = ms;
       this.phaseEndsAt = this.now() + ms;
@@ -533,6 +540,7 @@
         if (this.phase === 'leaderboard') p.changes = Object.fromEntries([...this.totals.values()].map((t) => [t.id, t.total - (this.roundStart.get(t.id) || 0)]));
       }
       if (this.phase === 'lockin' || this.phase === 'snap') p.placed = [...this.positions.keys()];
+      if (this.phase === 'reveal') p.ready = [...this.ready];
       // Headshots travel once, with the reveal; the leaderboard doesn't need them.
       if (this.result && this.phase === 'reveal') p.result = this.result;
       if (this.result && this.phase === 'leaderboard') p.result = { ...this.result, entries: this.result.entries.map((e) => ({ ...e, snapshot: null })) };

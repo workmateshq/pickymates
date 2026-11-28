@@ -124,7 +124,7 @@ test('dead-centre tax: 100 off the running total, never below 0', () => {
   assert.equal(ctx.room.totals.get('p4').total, 200);
 });
 
-test('the reveal: discussion time, and the host can move on early', () => {
+test('the reveal: discussion time; Continue (everyone ready, or the host) moves on early', () => {
   const ctx = startedGame(2);
   toLockin(ctx);
   ctx.room.input('p1', { type: 'submit', position: 10, snapshot: null });
@@ -132,11 +132,27 @@ test('the reveal: discussion time, and the host can move on early', () => {
   ctx.advance(LOCKIN_MS);
   assert.equal(ctx.room.phase, 'reveal');
   assert.ok(REVEAL_MS >= 15000, 'time to talk it over');
-  assert.equal(ctx.room.input('p2', { type: 'next', round: 1 }), false, 'host only');
   assert.equal(ctx.room.input('p1', { type: 'next', round: 2 }), false, 'stale round');
-  assert.ok(ctx.room.input('p1', { type: 'next', round: 1 }));
+  assert.ok(ctx.room.input('p2', { type: 'next', round: 1 }), 'a player is marked ready');
+  assert.equal(ctx.room.phase, 'reveal', 'not everyone is ready yet');
+  assert.deepEqual(ctx.last('phase').data.ready, ['p2']);
+  assert.ok(ctx.room.input('p1', { type: 'next', round: 1 }), 'the host moves on straight away');
   assert.equal(ctx.room.phase, 'leaderboard');
   assert.equal(ctx.room.input('p1', { type: 'next', round: 1 }), false, 'only during the reveal');
+});
+
+test('the reveal: when every player presses Continue, it moves on without the host', () => {
+  const ctx = startedGame(3);
+  toLockin(ctx);
+  ['p1', 'p2', 'p3'].forEach((id) => ctx.room.input(id, { type: 'submit', position: 10, snapshot: null }));
+  ctx.advance(LOCKIN_MS);
+  assert.equal(ctx.room.phase, 'reveal');
+  ctx.room.input('p2', { type: 'next', round: 1 });
+  ctx.room.input('p3', { type: 'next', round: 1 });
+  assert.equal(ctx.room.phase, 'reveal', 'the host has not pressed it');
+  ctx.room.leave('p1');
+  ctx.room.input('p2', { type: 'next', round: 1 });
+  assert.equal(ctx.room.phase, 'leaderboard', 'everyone left is ready');
 });
 
 test('5 rounds, then the podium; statements never repeat in a game', () => {

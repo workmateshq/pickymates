@@ -191,15 +191,18 @@
       if (!ready() || !sfx[name]) return;
       try { sfx[name](...args); } catch (err) { console.warn('Sound failed', name, err); }
     },
-    preload(names = []) { ['golf-clap', 'intro-vo', ...names].forEach(load); },
+    preload(names = []) { ['golf-clap', 'intro-vo', 'intro-split-vo', ...names].forEach(load); },
     // A voiceover from `offset` seconds in (late joiners pick it up mid-way). Returns stop(); the sound toggle
     // mutes it like everything else.
     voice(name, offset = 0) {
       let src = null;
       let gain = null;
       let stopped = false;
+      const asked = performance.now();
       load(name).then((buf) => {
         const a = ctx();
+        // Still loading when it was due: pick it up where it should be by now, so it stays in time with the screen.
+        offset += (performance.now() - asked) / 1000;
         if (stopped || !buf || !a || offset >= buf.duration - 0.3) return;
         src = a.createBufferSource();
         src.buffer = buf;

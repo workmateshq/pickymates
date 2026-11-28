@@ -24,6 +24,14 @@
       <p class="kicker">Welcome to Pickymates</p>
       <p class="big-title">Your name</p>
       <input type="text" id="name-modal-input" maxlength="16" placeholder="Ned Kelly" autocomplete="nickname" autocapitalize="words" spellcheck="false" aria-label="Your name">
+        <div class="cam-check">
+        <div class="cam-face" id="cam-face"><canvas id="lobby-cam" width="160" height="160" aria-hidden="true"></canvas><span class="cam-fallback" id="cam-fallback"></span></div>
+        <div class="cam-copy">
+          <p class="cam-title">Your mugshot</p>
+          <p class="cam-status" id="cam-status">Your camera snaps your reaction at the buzzer each round. Only that one photo is shared.</p>
+          <button class="btn small yellow" id="cam-btn" type="button">Turn camera on</button>
+        </div>
+      </div>
       <button class="btn" type="submit">Let's go</button>
     </form>
   </div>
@@ -42,14 +50,6 @@
     <p class="hint" id="connecting-hint" style="display:none;">Connecting...</p>
 
     <div id="room-view" style="display:none;">
-      <div class="cam-check">
-        <div class="cam-face" id="cam-face"><canvas id="lobby-cam" width="160" height="160" aria-hidden="true"></canvas><span class="cam-fallback" id="cam-fallback"></span></div>
-        <div class="cam-copy">
-          <p class="cam-title">Your mugshot</p>
-          <p class="cam-status" id="cam-status">Your camera snaps your reaction at the buzzer each round. Only that one photo is shared.</p>
-          <button class="btn small yellow" id="cam-btn" type="button">Turn camera on</button>
-        </div>
-      </div>
       <p class="rules-line">Pick a game style</p>
       <div class="modes">
         <button class="btn mode-btn" id="start-btn" type="button"><b>Pick a side</b><small id="start-pick-note">React to cheeky statements. 1 to 8 players.</small></button>
@@ -98,7 +98,7 @@
         <div class="stage-right">
           <div class="clock" id="clock" aria-hidden="true"></div>
           <!-- Discussion time: the host's countdown is a button to move on -->
-          <button class="continue-btn" id="next-btn" type="button" hidden>Continue <b id="next-secs"></b></button>
+          <button class="continue-btn" id="next-btn" type="button" hidden><span id="next-label">Continue</span> <b id="next-secs"></b></button>
         </div>
       </div>
       <div class="statement" id="statement">

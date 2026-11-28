@@ -108,7 +108,7 @@ input[type="text"], textarea {
 input[type="text"]:focus, textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(255, 201, 74, 0.18); }
 input::placeholder, textarea::placeholder { color: rgba(245, 239, 231, 0.32); }
 #name-modal-input { font-size: 20px; }
-.name-card { width: min(440px, 92vw); display: flex; flex-direction: column; gap: 12px; text-align: center; }
+.name-card { width: min(520px, 94vw); display: flex; flex-direction: column; gap: 12px; text-align: center; }
 .or { margin: 14px 0 10px; color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 12px; }
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line-2); }
 .error { color: var(--red); min-height: 20px; margin-top: 10px; }

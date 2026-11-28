@@ -20,7 +20,7 @@ Play it at **https://workmateshq.github.io/pickymates/**, or jump straight into 
 | **Prompt** | 5 s | The statement appears and the announcer reads it. |
 | **Lock in** | 10 s | Drag or tap the scale (or use the keys) to place your face. Your live camera shows in your token. The last 5 seconds tick down. |
 | **Snap** | buzzer | Your camera takes one headshot, and your final spot is sent with it. No face on the scale by the buzzer means you sit the round out. |
-| **Reveal** | 20 s | Faces drop onto the scale 150 ms apart. Faces within ±4 of each other stack up on pins. The room average slides in, then the outcome banner and the points. Then it's discussion time: the countdown in the corner turns into a **Continue** button for the host, who can move on early. |
+| **Reveal** | 20 s | Faces drop onto the scale 150 ms apart. Faces within ±4 of each other stack up on pins. The room average slides in, then the outcome banner and the points. Then it's discussion time: the countdown in the corner turns into a **Continue** button. The host moves everyone on at once; for anyone else it marks them ready, and the round moves on when all the players are. |
 | **Leaderboard** | 5 s | Running totals, then the next round. |
 
 After round 5 comes the podium, with a golf clap and (for a real winner among 2 or more players) a sarcastic winner voiceover from the host.
@@ -45,9 +45,9 @@ The rules live in one pure, deterministic module, [`public/js/scoring.js`](publi
 
 Inspired by Jackbox's *Split the Room*. 3 rounds:
 
-1. **Write (30 s)**: everyone gets a different dilemma with a blank, like "You can retire tomorrow on full pay, but ___." Fill it in so the deal is tempting, but not *too* tempting. **Need an idea?** fills in a suggestion. Anyone who runs out of time gets one automatically. The blanks stay secret until each dilemma goes up.
+1. **Write (40 s)**: everyone gets a different dilemma with a blank, like "You can retire tomorrow on full pay, but ___." Fill it in so the deal is tempting, but not *too* tempting. **Need an idea?** fills in a suggestion. Anyone who runs out of time gets one automatically. The blanks stay secret until each dilemma goes up.
 2. **Vote**: the dilemmas go up one at a time, in a random order. Everyone except the author slides their face from HARD NO to HARD YES, and the buzzer snaps their mugshot, as in Pick a side.
-3. **Reveal**: the faces drop onto the scale and the banner shows the split. Then there's discussion time, and the host can press **Continue**. After the last dilemma of the round, the leaderboard shows the round's points.
+3. **Reveal**: the faces drop onto the scale and the banner shows the split. Then there's discussion time, and players can press **Continue** to move on early. After the last dilemma of the round, the leaderboard shows the round's points.
 
 **Scoring**: only the author scores, for how evenly the room splits ([`scoring.js`](public/js/scoring.js) `scoreSplit`):
 
@@ -70,7 +70,7 @@ There is no game server. Pickymates is peer-to-peer, so it runs on any static ho
 - **Players only send inputs**:
   - `place {round, position}`: draft spots during the lock-in.
   - `submit {round, position, snapshot}`: once, at the buzzer.
-  - `skipIntro` and `next {round}` (end the reveal's discussion early): the host only.
+  - `skipIntro`: the host only. `next {round}`: Continue at a reveal (the host moves on at once; otherwise, once every player has pressed it).
   - Split the room, while writing: `answer {round, text}` (the blank so far) and `done {round, text, done}`. The author can't `place` or `submit` on their own dilemma.
 - **Safety**: the host clamps positions to whole numbers from 0 to 100. It only accepts `data:image/webp|jpeg|png` headshots up to 120 KB.
 - **Headshots** ([`public/js/camera.js`](public/js/camera.js), from Photomates):

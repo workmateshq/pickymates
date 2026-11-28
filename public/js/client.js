@@ -157,8 +157,9 @@
   // The lobby preview runs while the lobby is on screen: in the mugshot box and in your own player tile.
   (function previewLoop() {
     requestAnimationFrame(previewLoop);
+    // The mugshot preview lives in the name pop-up.
+    if ($('name-overlay').classList.contains('show')) Camera.drawPreview($('lobby-cam'));
     if ($('room-view').style.display !== 'block' || $('lobby-card').style.display === 'none') return;
-    Camera.drawPreview($('lobby-cam'));
     const slot = document.querySelector('#slots .slot.you .avatar');
     if (!slot) return;
     let cam = slot.querySelector('canvas.slot-cam');
@@ -338,6 +339,8 @@
     afterName = then;
     $('name-modal-input').value = savedName();
     $('name-overlay').classList.add('show');
+    renderCam();
+    autoStartCamera();
     setTimeout(() => { $('name-modal-input').focus(); $('name-modal-input').select(); }, 50);
   }
   function cancelName() {
@@ -608,7 +611,7 @@
   // room can't agree. A perfect fifty-fifty earns the lion's share of points. If everyone agrees, you get nothing... which,
   // incidentally, is also the prize for winning. Three rounds. Go on then."
   const SPLIT_RULES = [
-    [4.2, 'Fill in the blank of your own dilemma. You get 30 seconds.'],
+    [4.2, 'Fill in the blank of your own dilemma. You get 40 seconds.'],
     [7.2, 'Everyone else slides their face from HARD NO to HARD YES.'],
     [9.7, 'Split the room 50/50: you earn 1000.'],
     [13.7, 'Everyone agrees? You get nothing. Fence-sitters don\'t count.'],
@@ -1054,15 +1057,22 @@
       round.lastSec = p.phase === 'lockin' ? secs : null;
       if (p.phase === 'lockin' && left <= 0) snapNow();
     } else if (p.phase === 'reveal' && round.discussing) {
-      // The host gets "Continue 12" to move on early; everyone else just the countdown.
-      clock.textContent = isHost() ? '' : String(secs);
+      // Players get "Continue 12" to move on early (the host at once; anyone else once everyone's pressed it).
+      // The crowd just sees the countdown.
+      const canContinue = amWriter(p);
+      clock.textContent = canContinue ? '' : String(secs);
       clock.classList.remove('panic');
       $('next-secs').textContent = String(Math.max(1, secs));
+      const ready = p.ready || [];
+      const waiting = !isHost() && ready.includes(state.playerId);
+      $('next-label').textContent = waiting ? `Ready ${ready.length}/${(p.players || []).length}` : 'Continue';
+      $('next-btn').classList.toggle('waiting', waiting);
+      $('next-btn').disabled = waiting;
     } else {
       clock.textContent = '';
       clock.classList.remove('panic');
     }
-    $('next-btn').hidden = !(p.phase === 'reveal' && round.discussing && isHost());
+    $('next-btn').hidden = !(p.phase === 'reveal' && round.discussing && amWriter(p));
     if (p.phase === 'leaderboard' && $('standings-overlay').classList.contains('show')) {
       $('standings-next').textContent = p.round >= p.rounds ? 'Final results coming up...' : `Next round in ${Math.max(1, secs)}...`;
     }
@@ -1255,12 +1265,12 @@
     // Then time to talk it over (after the outcome line, or the lone wolf's moment in the spotlight).
     later(landed + k * (wolf && sounds ? 6900 : 5200), () => {
       round.discussing = true;
-      announce(isHost() ? 'Discussion time. Press Continue when you\'re ready to move on.' : 'Discussion time.');
+      announce(amWriter(state.phase) ? 'Discussion time. Press Continue when you\'re ready to move on.' : 'Discussion time.');
       tickClock();
     });
   }
   $('next-btn').addEventListener('click', () => {
-    $('next-btn').hidden = true;
+    if (isHost()) $('next-btn').hidden = true;
     net.emit('input', { type: 'next', round: round.num });
   });
 
