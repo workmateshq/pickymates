@@ -604,6 +604,7 @@
   // ---------- A round: the statement and the scale ----------
   const PHASE_LABEL = { prompt: 'Get ready...', lockin: 'Pick your side!', snap: 'Say cheese!', reveal: 'The reveal', leaderboard: 'Leaderboard' };
   const SIDE_WORD = { no: 'No', fence: 'On the fence', yes: 'Yes' };
+  const STATEMENT_VOICE_DELAY_MS = 1300;
   const round = { key: null, num: 0, pos: null, sentPos: null, submitted: false, revealKey: null, timers: [], dragging: false };
   const roundKey = (p) => `${state.game ? state.game.id : 0}:${p.round}`;
   const amPlaying = (p) => !!(p && p.players && p.players.includes(state.playerId));
@@ -646,7 +647,9 @@
     replay($('statement'), 'pop');
     if (p.phase === 'prompt' || p.phase === 'lockin') {
       play('whoop');
-      say(p.statement, { cancel: true });
+      hush();
+      // A beat after the card lands, so everyone reads it before the announcer does.
+      later(STATEMENT_VOICE_DELAY_MS, () => say(p.statement, { cancel: true }));
     }
   }
 
