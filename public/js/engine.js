@@ -33,7 +33,7 @@
   const SPLIT_MIN_PLAYERS = 3; // an author and at least two voters
   const WRITE_MS = 30000; // fill in the blank
   const ANSWER_MAX = 70; // characters in a dilemma's blank
-  const INTRO_SPLIT_MS = 30000; // how to play "Split the room" (the host can skip it)
+  const INTRO_SPLIT_MS = 23000; // how to play "Split the room", over its ~22 s voiceover (the host can skip it)
   const MAX_SNAPSHOT_CHARS = 120000; // a headshot's data: URL (a 160x160 WebP is ~10-25k)
   const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I/O to avoid confusion with 1/0
   const PLAYER_COLORS = ['#E8432E', '#2E7DD7', '#F5B400', '#3BA55C', '#9B59D0', '#EE7A1F', '#E64E9B', '#1FA9A0'];

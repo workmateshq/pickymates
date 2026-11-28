@@ -603,15 +603,17 @@
     [26.4, 'Sit on the fence (48 to 52) and lose 100. Pick a side!'],
   ];
   const RULES_CTA = [30.5, "Five rounds. Let's find out which side you sit on."];
-  // Split the room, over sound/intro-split-vo.mp3 (it just shows the lines until that's recorded).
+  // Split the room, over sound/intro-split-vo.mp3 (estimated timings until it's recorded):
+  // "Hello, dears. This one's called Split the Room. Fill in the blank to make a dilemma so finely balanced, the
+  // room can't agree. A perfect fifty-fifty earns a thousand points. If everyone agrees, you get nothing... which,
+  // incidentally, is also the prize for winning. Three rounds. Go on then."
   const SPLIT_RULES = [
-    [5.0, 'Each round you get a dilemma with a blank. Fill it in, in 30 seconds.'],
-    [10.5, 'Make the deal tempting... but not too tempting.'],
-    [14.5, 'Everyone else slides their face from HARD NO to HARD YES.'],
-    [18.5, 'You score for how evenly the room splits: a perfect 50/50 is 1000.'],
-    [22.5, 'Everyone agrees? You get nothing. Fence-sitters don\'t count.'],
+    [3.8, 'Fill in the blank of your own dilemma. You get 30 seconds.'],
+    [6.5, 'Everyone else slides their face from HARD NO to HARD YES.'],
+    [9.5, 'Split the room 50/50: you earn 1000.'],
+    [13.0, 'Everyone agrees? You get nothing. Fence-sitters don\'t count.'],
   ];
-  const SPLIT_RULES_CTA = [26.0, 'Three rounds. Split the room!'];
+  const SPLIT_RULES_CTA = [19.5, 'Three rounds. Go on then.'];
   const introFor = (mode) => (mode === 'split' ? { rules: SPLIT_RULES, cta: SPLIT_RULES_CTA, vo: 'intro-split-vo', title: 'Split the room' } : { rules: RULES, cta: RULES_CTA, vo: 'intro-vo', title: 'Pick a side' });
   let introKey = null;
   let stopIntroVo = null;
