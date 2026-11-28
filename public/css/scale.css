@@ -31,6 +31,10 @@
   transform: rotate(-1deg); position: relative;
 }
 .statement p { font-weight: 900; font-size: clamp(26px, 4.2vw, 46px); line-height: 1.1; letter-spacing: -0.025em; text-wrap: balance; }
+/* Picking -> reveal: the card eases down to make room for the faces (the scale below glides up with it) */
+.statement { transition: padding 0.6s var(--ease); }
+.statement p { transition: font-size 0.6s var(--ease), margin 0.6s var(--ease); }
+.stage { transition: gap 0.6s var(--ease); }
 .stage.compact { gap: 8px; }
 .stage.compact .statement { padding: 12px 22px; }
 .stage.compact .statement p { font-size: clamp(20px, 2.8vw, 30px); }
@@ -210,6 +214,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .statement, .statement p, .stage { transition: none !important; }
   .continue-btn, .token.mine.ghost, .statement.pop, .token.drop, .token .pts, .banner, .token.mine.snapped .face, .clock.panic { animation: none !important; opacity: 1; }
   .avg-mark, .token.mine { transition: none; }
   .flash.go { animation: none; }
