@@ -18,7 +18,7 @@ Play it at **https://workmateshq.github.io/pickymates/**, or jump straight into 
 | **Reveal** | 10 s | Faces drop onto the scale 150 ms apart. Faces within ±4 of each other stack up on pins. The room average slides in, then the outcome banner and the points. |
 | **Leaderboard** | 5 s | Running totals, then the next round. |
 
-After round 5 comes the podium, with a golf clap and (for a real winner) a cheering crowd.
+After round 5 comes the podium, with a golf clap and (for a real winner among 2 or more players) a sarcastic winner voiceover from the host.
 
 ### Keyboard
 
@@ -64,7 +64,10 @@ There is no game server. Pickymates is peer-to-peer, so it runs on any static ho
   - The Jackpot: a major arpeggio.
   - The Lone Wolf: a record scratch and a sad trombone.
   - The fence tax: a bonk.
-  - The only recordings are the how-to-play voiceover (`intro-vo.mp3`, 31 s; the 32-second intro's rules pop up on its pauses, late joiners hear it from the right point, and skipping stops it), and the podium golf clap and cheer (`public/sound/`).
+  - The recordings, in `public/sound/`, are the host's voiceovers and the podium golf clap:
+    - `intro-vo.mp3` (31 s) plays over the 32-second intro. The rules pop up on its pauses, late joiners hear it from the right point, and skipping stops it.
+    - One reveal line a round, the juiciest that applies: `all-on-the-fence-01` (everyone on the fence), then `lone-wolf-01` (with the spotlight), `split-01` (the jackpot), `on-the-fence-01` (someone was taxed) and `majority-01`/`-02`. Variants go by round number, so the whole room hears the same line.
+    - At the podium the golf clap plays, then 2.2 s later `winner-01`..`05` (one a game in turn, picked by the host) while the clap dips under it. Solo games get the clap only.
   - The announcer is a British female `speechSynthesis` voice that reads each statement.
   - One mute toggle covers sound and voice, and it's remembered on your device.
 
@@ -76,7 +79,7 @@ public/
   404.html          GitHub Pages fallback: turns /pickymates/<room> links into ?room=<room>
   css/              base.css, lobby.css, scale.css, overlays.css (loaded in that order)
   js/               config.js, statements.js, scoring.js, engine.js, net.js, camera.js, audio.js, client.js
-  sound/            intro-vo.mp3 (how to play), golf-clap.mp3, cheer.mp3 (the podium)
+  sound/            the host's voiceovers (intro, reveal lines, winners) and golf-clap.mp3
 test/               node --test suite for the scoring and the engine
 ```
 

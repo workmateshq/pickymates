@@ -1,5 +1,5 @@
-// Pickymates sound: every effect is synthesised with the Web Audio API (no sound files), plus the golf clap and
-// cheer recordings for the podium. One mute toggle, remembered on this device.
+// Pickymates sound: every effect is synthesised with the Web Audio API, plus the recordings: the host's voiceovers
+// (intro, round outcomes, winners) and the podium golf clap. One mute toggle, remembered on this device.
 (function (root) {
   const MUTE_KEY = 'pickymates-muted';
   let ac = null;
@@ -153,6 +153,8 @@
     return loading[name];
   }
   let playing = [];
+  let podiumToken = 0;
+  const WINNER_VO_DELAY = 2.2;
 
   const Audio = {
     get muted() { return muted; },
@@ -166,7 +168,7 @@
       if (!ready() || !sfx[name]) return;
       try { sfx[name](...args); } catch (err) { console.warn('Sound failed', name, err); }
     },
-    preload() { ['golf-clap', 'cheer', 'intro-vo'].forEach(load); },
+    preload(names = []) { ['golf-clap', 'intro-vo', ...names].forEach(load); },
     // A voiceover from `offset` seconds in (late joiners pick it up mid-way). Returns stop(); the sound toggle
     // mutes it like everything else.
     voice(name, offset = 0) {
@@ -192,26 +194,38 @@
         try { src.stop(n + 0.3); } catch { /* already stopped */ }
       };
     },
-    // The podium: the golf clap, with the crowd cheering under the confetti when there's a winner.
-    async podium(winner) {
+    // The podium: the golf clap, then (when there's a real winner) the winner voiceover a couple of seconds in,
+    // with the clap dipping under it. Waits for the files and wakes the audio up so the voiceover always plays.
+    async podium(voName) {
       Audio.stopPodium();
+      const token = podiumToken;
       const a = ctx();
       if (!a) return;
-      const [clap, cheer] = await Promise.all([load('golf-clap'), winner ? load('cheer') : null]);
-      if (!ready()) return;
+      if (a.state !== 'running') await a.resume().catch(() => {});
+      const [clap, vo] = await Promise.all([load('golf-clap'), voName ? load(voName) : null]);
+      if (token !== podiumToken || !ready()) return;
       const t = a.currentTime + 0.05;
-      [[clap, t, 1], [cheer, t + 0.4, 0.9]].forEach(([buf, at, level]) => {
+      const clapGain = a.createGain();
+      clapGain.connect(out);
+      if (vo) {
+        const v = t + WINNER_VO_DELAY;
+        clapGain.gain.setValueAtTime(1, v - 0.2);
+        clapGain.gain.linearRampToValueAtTime(0.25, v + 0.15);
+      }
+      const voGain = a.createGain();
+      voGain.gain.value = 1.1;
+      voGain.connect(out);
+      [[clap, t, clapGain], [vo, t + WINNER_VO_DELAY, voGain]].forEach(([buf, at, dest]) => {
         if (!buf) return;
         const src = a.createBufferSource();
         src.buffer = buf;
-        const g = a.createGain();
-        g.gain.value = level;
-        src.connect(g).connect(out);
+        src.connect(dest);
         src.start(at);
         playing.push(src);
       });
     },
     stopPodium() {
+      podiumToken += 1;
       playing.forEach((s) => { try { s.stop(); } catch { /* done */ } });
       playing = [];
     },

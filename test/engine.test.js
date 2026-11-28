@@ -145,6 +145,7 @@ test('5 rounds, then the podium; statements never repeat in a game', () => {
   assert.equal(new Set(seen).size, ROUNDS);
   const over = ctx.last('gameOver').data;
   assert.equal(over.standings[0].total, 800 * ROUNDS, '1 v 1 averaging 50: jackpot every round');
+  assert.equal(over.winnerVo, 1, 'the first game gets winner voiceover 1');
 });
 
 test('players and the crowd: first 8 play; late joiners and leavers', () => {

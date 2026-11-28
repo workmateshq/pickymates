@@ -216,7 +216,7 @@
     $('setup-view').style.display = 'none';
     $('room-view').style.display = 'block';
     $('room-code-txt').textContent = payload.roomCode;
-    Audio.preload();
+    Audio.preload([...Object.values(OUTCOME_VOS).flat(), ...Array.from({ length: Engine.WINNER_VOS }, (_, i) => `winner-0${i + 1}`)]);
     renderCam();
     $('lobby-card').classList.toggle('link-room', state.linkRoom);
     renderSlots();
@@ -621,6 +621,8 @@
 
   function hideStage() {
     $('stage').hidden = true;
+    if (stopOutcomeVo) stopOutcomeVo();
+    stopOutcomeVo = null;
     $('spotlight').classList.remove('show');
     clearRoundTimers();
     round.revealKey = null;
@@ -916,6 +918,29 @@
     return { cls: 'none', title: all ? 'Everyone sat on the fence!' : 'Dead heat!', sub: all ? 'Fence sitters lose 100.' : `No majority, no points.${tax}` };
   }
 
+  // The host's voice on each reveal (sound/*.mp3). One line a round, the juiciest first.
+  const OUTCOME_VOS = {
+    allFence: ['all-on-the-fence-01'],
+    loneWolf: ['lone-wolf-01'],
+    jackpot: ['split-01'],
+    fence: ['on-the-fence-01'],
+    majority: ['majority-01', 'majority-02'],
+  };
+  function outcomeVo(r) {
+    const allFence = r.entries.length > 0 && r.entries.every((e) => e.taxed);
+    const kind = allFence ? 'allFence' : r.loneWolf ? 'loneWolf' : r.outcome === 'jackpot' ? 'jackpot'
+      : r.entries.some((e) => e.taxed) ? 'fence' : r.outcome === 'majority' ? 'majority' : null;
+    if (!kind) return null;
+    const list = OUTCOME_VOS[kind];
+    return { kind, name: list[(r.round - 1) % list.length] }; // by round, so the whole room hears the same line
+  }
+  let stopOutcomeVo = null;
+  function playOutcomeVo(name) {
+    hush();
+    if (stopOutcomeVo) stopOutcomeVo();
+    stopOutcomeVo = Audio.voice(name);
+  }
+
   function showReveal(r, animate) {
     clearRoundTimers();
     round.revealKey = round.key;
@@ -954,6 +979,9 @@
     });
     // The outcome
     const out = outcomeText(r);
+    const vo = sounds ? outcomeVo(r) : null;
+    // The lone wolf's line goes with the spotlight; the others with the banner.
+    if (vo && vo.kind !== 'loneWolf') later(landed + k * 1100 + 350, () => playOutcomeVo(vo.name));
     later(landed + k * 1100, () => {
       const b = $('banner');
       b.className = `banner ${out.cls}`;
@@ -981,14 +1009,15 @@
     // The lone wolf spotlight
     const wolf = r.loneWolf && r.entries.find((e) => e.id === r.loneWolf);
     if (wolf && sounds) {
-      later(landed + k * 2900, () => {
+      later(landed + k * 2300, () => {
+        if (vo && vo.kind === 'loneWolf') playOutcomeVo(vo.name);
         $('spot-face').style.setProperty('--pc', wolf.color);
         $('spot-face').innerHTML = faceHtml(wolf);
         $('spot-name').textContent = wolf.id === state.playerId ? 'You!' : wolf.name;
         $('spotlight').classList.add('show');
         play('loneWolf');
         announce(`Lone wolf: ${wolf.name} stands alone and earns 300.`);
-        later(3000, () => $('spotlight').classList.remove('show'));
+        later(4600, () => $('spotlight').classList.remove('show'));
       });
     }
   }
@@ -1052,8 +1081,9 @@
     updateResultsButtons();
     $('results-overlay').classList.add('show');
     if (winners.length) confetti();
-    // The golf clap always; the crowd cheers too when there's a real winner among 2 or more players.
-    Audio.podium(winners.length > 0 && standings.length > 1);
+    // The golf clap always; the winner voiceover (picked by the host) only for a real winner among 2 or more players.
+    const vo = state.over && state.over.winnerVo;
+    Audio.podium(winners.length && standings.length > 1 && vo ? `winner-0${Math.min(Engine.WINNER_VOS, Math.max(1, vo))}` : null);
     announce(`${title} ${standings.map((r) => `${r.name} ${r.total}`).join(', ')}.`);
   }
 
