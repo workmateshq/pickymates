@@ -166,7 +166,32 @@
       if (!ready() || !sfx[name]) return;
       try { sfx[name](...args); } catch (err) { console.warn('Sound failed', name, err); }
     },
-    preload() { ['golf-clap', 'cheer'].forEach(load); },
+    preload() { ['golf-clap', 'cheer', 'intro-vo'].forEach(load); },
+    // A voiceover from `offset` seconds in (late joiners pick it up mid-way). Returns stop(); the sound toggle
+    // mutes it like everything else.
+    voice(name, offset = 0) {
+      let src = null;
+      let gain = null;
+      let stopped = false;
+      load(name).then((buf) => {
+        const a = ctx();
+        if (stopped || !buf || !a || offset >= buf.duration - 0.3) return;
+        src = a.createBufferSource();
+        src.buffer = buf;
+        gain = a.createGain();
+        gain.gain.value = 1.1;
+        src.connect(gain).connect(out);
+        src.start(a.currentTime + 0.02, Math.max(0, offset));
+      });
+      return () => {
+        stopped = true;
+        if (!src || !ac) return;
+        const n = ac.currentTime;
+        gain.gain.setValueAtTime(gain.gain.value, n);
+        gain.gain.linearRampToValueAtTime(0.0001, n + 0.25);
+        try { src.stop(n + 0.3); } catch { /* already stopped */ }
+      };
+    },
     // The podium: the golf clap, with the crowd cheering under the confetti when there's a winner.
     async podium(winner) {
       Audio.stopPodium();

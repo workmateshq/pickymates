@@ -554,17 +554,18 @@
   }
 
   // ---------- Intro: how to play ----------
-  // `at` is when each line appears (seconds in).
+  // Over the voiceover (sound/intro-vo.mp3): `at` is when each line appears (seconds in), on the pauses.
   const RULES = [
-    [0.6, 'A statement pops up. Slide your face from HARD NO to HARD YES.'],
-    [3.2, 'At the buzzer, your camera snaps your reaction.'],
-    [6.0, 'Side with the majority: +400.'],
-    [8.6, 'Split the room 50/50: +800 for everyone off the fence.'],
-    [11.2, 'Stand alone against 3 or more: +300 for the Lone Wolf.'],
-    [13.8, 'Sit on the fence (48 to 52) and lose 100. Pick a side!'],
+    [3.3, 'A statement pops up. Slide your face from HARD NO to HARD YES.'],
+    [11.9, 'At the buzzer, your camera snaps your reaction.'],
+    [17.3, 'Side with the majority: +400.'],
+    [20.3, 'Split the room 50/50: +800 for everyone off the fence.'],
+    [21.6, 'Stand alone against 3 or more: +300 for the Lone Wolf.'],
+    [23.4, 'Sit on the fence (48 to 52) and lose 100. Pick a side!'],
   ];
-  const RULES_CTA = [16.4, 'Five rounds. Ready?'];
+  const RULES_CTA = [27.6, "Five rounds. Let's find out what you're picking."];
   let introKey = null;
+  let stopIntroVo = null;
   function showIntro(p) {
     $('intro-skip').hidden = !isHost();
     $('intro-overlay').classList.add('show');
@@ -584,11 +585,15 @@
     bar.style.transition = `width ${Math.max(0, total - elapsed).toFixed(2)}s linear`;
     bar.style.width = '100%';
     announce(`How to play. ${RULES.map((r) => r[1]).join(' ')}`);
-    if (elapsed < 2) say('Welcome to Pickymates! Pick a side, smile for the camera, and never sit on the fence.', { cancel: true });
+    hush();
+    if (stopIntroVo) stopIntroVo();
+    stopIntroVo = Audio.voice('intro-vo', elapsed);
   }
   function hideIntro() {
     $('intro-overlay').classList.remove('show');
     introKey = null;
+    if (stopIntroVo) stopIntroVo();
+    stopIntroVo = null;
   }
   $('intro-skip').addEventListener('click', () => {
     $('intro-skip').disabled = true;

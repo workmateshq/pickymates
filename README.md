@@ -64,7 +64,7 @@ There is no game server. Pickymates is peer-to-peer, so it runs on any static ho
   - The Jackpot: a major arpeggio.
   - The Lone Wolf: a record scratch and a sad trombone.
   - The fence tax: a bonk.
-  - The only recordings are the podium golf clap and cheer (`public/sound/`).
+  - The only recordings are the how-to-play voiceover (`intro-vo.mp3`, 31 s; the 32-second intro's rules pop up on its pauses, late joiners hear it from the right point, and skipping stops it), and the podium golf clap and cheer (`public/sound/`).
   - The announcer is a British female `speechSynthesis` voice that reads each statement.
   - One mute toggle covers sound and voice, and it's remembered on your device.
 
@@ -76,7 +76,7 @@ public/
   404.html          GitHub Pages fallback: turns /pickymates/<room> links into ?room=<room>
   css/              base.css, lobby.css, scale.css, overlays.css (loaded in that order)
   js/               config.js, statements.js, scoring.js, engine.js, net.js, camera.js, audio.js, client.js
-  sound/            golf-clap.mp3, cheer.mp3 (the podium)
+  sound/            intro-vo.mp3 (how to play), golf-clap.mp3, cheer.mp3 (the podium)
 test/               node --test suite for the scoring and the engine
 ```
 
