@@ -622,18 +622,18 @@
     [26.4, 'Sit on the fence (48 to 52) and lose 100. Pick a side!'],
   ];
   const RULES_CTA = [30.5, "Five rounds. Let's find out which side you sit on."];
-  // Split the room, over sound/intro-split-vo.mp3 (21.8 s), each line on its pause:
+  // Divide the room, over sound/intro-split-vo.mp3 (21.8 s), each line on its pause:
   // "Hello, dears. This one's called Split the Room. Fill in the blank to make a dilemma so finely balanced, the
   // room can't agree. A perfect fifty-fifty earns the lion's share of points. If everyone agrees, you get nothing... which,
   // incidentally, is also the prize for winning. Three rounds. Go on then."
   const SPLIT_RULES = [
     [4.2, 'Fill in the blank of your own dilemma. You get 40 seconds.'],
     [7.2, 'Everyone else slides their face from HARD NO to HARD YES.'],
-    [9.7, 'Split the room 50/50: you earn 1000.'],
+    [9.7, 'Divide the room 50/50: you earn 1000.'],
     [13.7, 'Everyone agrees? You get nothing. Fence-sitters don\'t count.'],
   ];
   const SPLIT_RULES_CTA = [19.9, 'Three rounds. Go on then.'];
-  const introFor = (mode) => (mode === 'split' ? { rules: SPLIT_RULES, cta: SPLIT_RULES_CTA, vo: 'intro-split-vo', title: 'Split the room' } : { rules: RULES, cta: RULES_CTA, vo: 'intro-vo', title: 'Pick a side' });
+  const introFor = (mode) => (mode === 'split' ? { rules: SPLIT_RULES, cta: SPLIT_RULES_CTA, vo: 'intro-split-vo', title: 'Divide the room' } : { rules: RULES, cta: RULES_CTA, vo: 'intro-vo', title: 'Pick a side' });
   let introKey = null;
   let stopIntroVo = null;
   function showIntro(p) {
@@ -678,7 +678,7 @@
   const SIDE_WORD = { no: 'No', fence: 'On the fence', yes: 'Yes' };
   const STATEMENT_VOICE_DELAY_MS = 1300;
   const round = { key: null, num: 0, pos: null, sentPos: null, submitted: false, revealKey: null, timers: [], dragging: false };
-  // A new key for each statement (and, in Split the room, each round's writing and each dilemma).
+  // A new key for each statement (and, in Divide the room, each round's writing and each dilemma).
   const roundKey = (p) => `${state.game ? state.game.id : 0}:${p.round}:${p.phase === 'write' ? 'w' : p.dilemma ? p.dilemma.index : ''}`;
   // Who's on the scale: every player, but not the author of the dilemma being voted on.
   const amPlaying = (p) => !!(p && (p.voters || p.players) && (p.voters || p.players).includes(state.playerId));
@@ -735,7 +735,7 @@
     }
   }
 
-  // The statement card: a statement, or (Split the room) a dilemma with its blank filled in and highlighted.
+  // The statement card: a statement, or (Divide the room) a dilemma with its blank filled in and highlighted.
   function renderStatement(p, typed) {
     const by = $('statement-by');
     const ask = $('statement-ask');
@@ -775,7 +775,7 @@
 
   function showStage(p, force) {
     $('stage').hidden = false;
-    // The leaderboard sits over the last reveal (in Split the room it doesn't name a dilemma).
+    // The leaderboard sits over the last reveal (in Divide the room it doesn't name a dilemma).
     if (p.phase !== 'leaderboard' && roundKey(p) !== round.key) newRound(p);
     $('stage-round').innerHTML = `Round <b>${p.round}</b> of ${p.rounds}${p.dilemma ? ` <span class="dilemma-count">· ${p.dilemma.index + 1}/${p.dilemma.count}</span>` : ''}`;
     $('scale-box').hidden = p.phase === 'write';
@@ -856,7 +856,7 @@
     $('stage-help').innerHTML = help;
   }
 
-  // ---------- Split the room: writing ----------
+  // ---------- Divide the room: writing ----------
   function renderWrite(p) {
     const writing = amWriter(p);
     const done = new Set((p.write && p.write.done) || []);
@@ -1254,7 +1254,7 @@
       const mine = r.mode === 'split' ? null : r.entries.find((e) => e.id === state.playerId);
       announce(`${out.title} ${out.sub}${r.mean !== null ? ` Room average ${Math.round(r.mean)}.` : ''}${mine ? ` You placed at ${mine.position} and ${mine.change >= 0 ? 'gained' : 'lost'} ${Math.abs(mine.change)}.` : ''}`);
     });
-    // Points over each face (in Split the room only the author scores, in the banner)
+    // Points over each face (in Divide the room only the author scores, in the banner)
     if (r.mode !== 'split') later(landed + k * 1800, () => {
       tokens.forEach((t, i) => {
         const e = entries[i];

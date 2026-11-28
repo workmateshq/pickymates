@@ -1,4 +1,4 @@
-// Dilemmas for Pickymates' "Split the room" mode: each player gets one a round and fills in the blank, trying to
+// Dilemmas for Pickymates' "Divide the room" mode: each player gets one a round and fills in the blank, trying to
 // make the deal so finely balanced that the room splits right down the middle. "ideas" fill the blank for anyone
 // who's stuck (and for anyone who runs out of time). Workplace-safe, a little cheeky.
 // Runs in the browser (window.PickymatesDilemmas) and in Node for tests (require).

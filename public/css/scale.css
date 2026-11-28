@@ -42,7 +42,7 @@
 .stage.compact .statement { padding: 12px 22px; width: auto; max-width: 100%; }
 .stage.compact .statement p { font-size: clamp(18px, 2.3vw, 25px); }
 .stage.compact .stage-help:empty, .stage.compact .placed:empty { display: none; }
-/* Split the room: whose dilemma, the filled-in blank, and the question */
+/* Divide the room: whose dilemma, the filled-in blank, and the question */
 .statement p.statement-by { font-size: 14px; line-height: 1.2; letter-spacing: 0.06em; font-weight: 900; letter-spacing: 0.02em; color: var(--pc, #6b6b6b); margin-bottom: 8px; text-transform: uppercase; }
 .statement-by[hidden], .statement-ask[hidden] { display: none; }
 .statement p.statement-ask { font-size: clamp(16px, 2vw, 20px); line-height: 1.2; letter-spacing: 0; font-weight: 800; color: #6b665e; margin-top: 10px; }

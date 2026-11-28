@@ -5,7 +5,7 @@
 // grace window), then everyone's faces land on the scale with the room average and the outcome (REVEAL),
 // then the running totals (LEADERBOARD). 5 rounds, then the podium. Scoring is in scoring.js.
 //
-// "Split the room" mode (mode: 'split', 3+ players): each round everyone fills in the blank of their own dilemma
+// "Divide the room" mode (mode: 'split', 3+ players): each round everyone fills in the blank of their own dilemma
 // (WRITE, 30 s), then each dilemma in turn goes through the same PROMPT, LOCK IN, SNAP and REVEAL, voted on by
 // everyone but its author, who scores for how evenly the room splits. 3 rounds, then the podium.
 // Like Decimates, a room can play with 1 to 8 players; anyone after that (or arriving mid-game) watches.
@@ -33,7 +33,7 @@
   const SPLIT_MIN_PLAYERS = 3; // an author and at least two voters
   const WRITE_MS = 40000; // fill in the blank
   const ANSWER_MAX = 70; // characters in a dilemma's blank
-  const INTRO_SPLIT_MS = 23000; // how to play "Split the room", over its ~22 s voiceover (the host can skip it)
+  const INTRO_SPLIT_MS = 23000; // how to play "Divide the room", over its ~22 s voiceover (the host can skip it)
   const MAX_SNAPSHOT_CHARS = 120000; // a headshot's data: URL (a 160x160 WebP is ~10-25k)
   const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I/O to avoid confusion with 1/0
   const PLAYER_COLORS = ['#E8432E', '#2E7DD7', '#F5B400', '#3BA55C', '#9B59D0', '#EE7A1F', '#E64E9B', '#1FA9A0'];

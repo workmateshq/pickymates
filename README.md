@@ -5,7 +5,7 @@ A fast "this or that" party game for 1 to 8 players (plus a crowd that watches).
 There are two games, picked by the host in the lobby:
 
 - **Pick a side** (1 to 8 players): everyone reacts to the same cheeky statement, and scores for siding with the room.
-- **Split the room** (3 to 8 players): everyone writes their own dilemma, and scores for how evenly the room splits on it. See [Split the room](#split-the-room).
+- **Divide the room** (3 to 8 players): everyone writes their own dilemma, and scores for how evenly the room splits on it. See [Divide the room](#divide-the-room).
 
 Play it at **https://workmateshq.github.io/pickymates/**, or jump straight into a shared room at **https://workmateshq.github.io/pickymates/mate**.
 
@@ -41,7 +41,7 @@ Each position *x* is from 0 to 100. *x̄* is the room average.
 
 The rules live in one pure, deterministic module, [`public/js/scoring.js`](public/js/scoring.js) (`scoreRound(positions)`).
 
-## Split the room
+## Divide the room
 
 Inspired by Jackbox's *Split the Room*. 3 rounds:
 
@@ -72,7 +72,7 @@ There is no game server. Pickymates is peer-to-peer, so it runs on any static ho
   - `submit {round, position, snapshot}`: once, at the buzzer.
   - `rename {name}`: anyone, any time (a clash gets a number).
   - `skipIntro`: the host only. `next {round}`: Continue at a reveal (the host moves on at once; otherwise, once every player has pressed it).
-  - Split the room, while writing: `answer {round, text}` (the blank so far) and `done {round, text, done}`. The author can't `place` or `submit` on their own dilemma.
+  - Divide the room, while writing: `answer {round, text}` (the blank so far) and `done {round, text, done}`. The author can't `place` or `submit` on their own dilemma.
 - **Safety**: the host clamps positions to whole numbers from 0 to 100. It only accepts `data:image/webp|jpeg|png` headshots up to 120 KB.
 - **Headshots** ([`public/js/camera.js`](public/js/camera.js), from Photomates):
   - `getUserMedia` is kept on while you play.
@@ -90,7 +90,7 @@ There is no game server. Pickymates is peer-to-peer, so it runs on any static ho
   - The fence tax: a bonk.
   - Nobody picked a side (solo too): a sad trombone.
   - The recordings, in `public/sound/`, are the host's voiceovers and the podium golf clap:
-    - `intro-vo.mp3` (34 s) plays over the 35-second intro. Split the room has its own, `intro-split-vo.mp3` (22 s), over a 23-second intro. The rules pop up on its pauses, late joiners hear it from the right point, and skipping stops it.
+    - `intro-vo.mp3` (34 s) plays over the 35-second intro. Divide the room has its own, `intro-split-vo.mp3` (22 s), over a 23-second intro. The rules pop up on its pauses, late joiners hear it from the right point, and skipping stops it.
     - One reveal line a round, the juiciest that applies: `all-on-the-fence-01` (everyone on the fence), then `lone-wolf-01` (with the spotlight), `split-01`/`-02`, alternating (the jackpot, or a perfect split), `on-the-fence-01` (someone was taxed) and `majority-01`/`-02`. Variants alternate through the game, counted from the reveals, so the whole room hears the same line.
     - At the podium the golf clap plays, then 2.2 s later `winner-01`..`05` (one a game in turn, picked by the host) while the clap dips under it. A draw at the top gets `tie-01` instead. Solo games get the clap only.
   - The announcer is a British male `speechSynthesis` voice that reads each statement.
@@ -105,7 +105,7 @@ public/
   css/              base.css, lobby.css, scale.css, overlays.css (loaded in that order)
   js/               config.js, statements.js, scoring.js, dilemmas.js, engine.js, net.js, camera.js, audio.js, client.js
   sound/            the host's voiceovers (intro, reveal lines, winners) and golf-clap.mp3
-test/               node --test suite for the scoring, the engine and Split the room
+test/               node --test suite for the scoring, the engine and Divide the room
 ```
 
 The deploy stamps `?v=__BUILD__` on every CSS and JS link in `index.html` with the commit, so players get fresh files straight after a deploy.
@@ -128,7 +128,7 @@ npm test
 The tests cover:
 
 - **Scoring**: the fence tax, the jackpot (by average and by head count), the majority, the lone wolf and ties.
-- **Split the room**: the templates, the split scoring, the 3-player minimum, writing (secret blanks, ideas for empty ones, done early), voting without the author, the author's points, the host's Next, 3 rounds, and leaving while writing.
+- **Divide the room**: the templates, the split scoring, the 3-player minimum, writing (secret blanks, ideas for empty ones, done early), voting without the author, the author's points, the host's Next, 3 rounds, and leaving while writing.
 - **The game flow**: the phase timings, placing and submitting, the buzzer grace period, sitting a round out, running totals that never go below 0, leavers, and the intro and skipping it.
 
 **Debug URL options** (the host's URL decides):
@@ -136,7 +136,7 @@ The tests cover:
 | Option | What it does |
 | --- | --- |
 | `?debug&lockin=6` | 6-second lock-in (3–30) |
-| `&write=10` | 10-second writing time in Split the room (5–120) |
+| `&write=10` | 10-second writing time in Divide the room (5–120) |
 | `&nointro` | Skip the intro |
 | `&min=3` | Require at least that many players to start |
 

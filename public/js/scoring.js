@@ -58,7 +58,7 @@
     return { mean, sides, outcome: 'majority', winningSide, loneWolf, points, taxed };
   }
 
-  // ---------- "Split the room" mode ----------
+  // ---------- "Divide the room" mode ----------
   const SPLIT_MAX = 1000; // a perfect split
 
   /**
