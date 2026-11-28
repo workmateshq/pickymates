@@ -1043,7 +1043,6 @@
     // Then time to talk it over (after the outcome line, or the lone wolf's moment in the spotlight).
     later(landed + k * (wolf && sounds ? 6900 : 5200), () => {
       round.discussing = true;
-      $('stage-help').innerHTML = `<b>Why did you pick that?</b> Talk it out.${satLine ? `<br>${satLine}` : ''}`;
       announce(isHost() ? 'Discussion time. Press Next when you\'re ready to move on.' : 'Discussion time.');
       tickClock();
     });

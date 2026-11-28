@@ -15,7 +15,7 @@ Play it at **https://workmateshq.github.io/pickymates/**, or jump straight into 
 | **Prompt** | 5 s | The statement appears and the announcer reads it. |
 | **Lock in** | 10 s | Drag or tap the scale (or use the keys) to place your face. Your live camera shows in your token. The last 5 seconds tick down. |
 | **Snap** | buzzer | Your camera takes one headshot, and your final spot is sent with it. No face on the scale by the buzzer means you sit the round out. |
-| **Reveal** | 20 s | Faces drop onto the scale 150 ms apart. Faces within ±4 of each other stack up on pins. The room average slides in, then the outcome banner and the points. Then it's discussion time ("Why did you pick that?") with a countdown, and the host can press **Next** to move on early. |
+| **Reveal** | 20 s | Faces drop onto the scale 150 ms apart. Faces within ±4 of each other stack up on pins. The room average slides in, then the outcome banner and the points. Then it's discussion time, with a countdown, and the host can press **Next** to move on early. |
 | **Leaderboard** | 5 s | Running totals, then the next round. |
 
 After round 5 comes the podium, with a golf clap and (for a real winner among 2 or more players) a sarcastic winner voiceover from the host.
