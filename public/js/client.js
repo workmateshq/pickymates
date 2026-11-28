@@ -779,6 +779,9 @@
     if (p.phase !== 'leaderboard' && roundKey(p) !== round.key) newRound(p);
     $('stage-round').innerHTML = `Round <b>${p.round}</b> of ${p.rounds}${p.dilemma ? ` <span class="dilemma-count">· ${p.dilemma.index + 1}/${p.dilemma.count}</span>` : ''}`;
     $('scale-box').hidden = p.phase === 'write';
+    // Dilemmas are a plain yes or no.
+    $('end-no-word').textContent = p.mode === 'split' ? 'NO' : 'HARD NO';
+    $('end-yes-word').textContent = p.mode === 'split' ? 'YES' : 'HARD YES';
     $('write-box').hidden = !(p.phase === 'write' && amWriter(p));
     const phaseChanged = $('stage').dataset.phase !== `${round.key}:${p.phase}`;
     $('stage').dataset.phase = `${round.key}:${p.phase}`;
