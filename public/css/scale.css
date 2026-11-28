@@ -41,7 +41,10 @@
 /* At the reveal the card hugs its text, which keeps its line breaks (client.js locks its width in em) */
 .stage.compact .statement { padding: 12px 22px; width: auto; max-width: 100%; }
 .stage.compact .statement p { font-size: clamp(18px, 2.3vw, 25px); }
-.stage.compact .stage-help:empty, .stage.compact .placed:empty { display: none; }
+.stage.compact .stage-help:empty, .stage.compact .placed { display: none; }
+/* At the reveal the outcome banner tucks up under the scale */
+.stage.compact .stage-help { min-height: 0; margin-top: -6px; }
+.stage.compact .banner { margin-top: -6px; }
 /* Divide the room: whose dilemma, the filled-in blank, and the question */
 .statement p.statement-by { font-size: 14px; line-height: 1.2; letter-spacing: 0.06em; font-weight: 900; letter-spacing: 0.02em; color: var(--pc, #6b6b6b); margin-bottom: 8px; text-transform: uppercase; }
 .statement-by[hidden], .statement-ask[hidden] { display: none; }

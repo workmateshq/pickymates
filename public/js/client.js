@@ -622,18 +622,18 @@
     [26.4, 'Sit on the fence (48 to 52) and lose 100. Pick a side!'],
   ];
   const RULES_CTA = [30.5, "Five rounds. Let's find out which side you sit on."];
-  // Divide the room, over sound/intro-split-vo.mp3 (21.8 s), each line on its pause:
-  // "Hello, dears. This one's called Split the Room. Fill in the blank to make a dilemma so finely balanced, the
+  // Divide the room, over sound/intro-divide-vo.mp3 (21.7 s), each line on its pause:
+  // "Hello, dears. This one's called Divide the Room. Fill in the blank to make a dilemma so finely balanced, the
   // room can't agree. A perfect fifty-fifty earns the lion's share of points. If everyone agrees, you get nothing... which,
   // incidentally, is also the prize for winning. Three rounds. Go on then."
   const SPLIT_RULES = [
-    [4.2, 'Fill in the blank of your own dilemma. You get 40 seconds.'],
+    [4.4, 'Fill in the blank of your own dilemma. You get 40 seconds.'],
     [7.2, 'Everyone else slides their face from HARD NO to HARD YES.'],
-    [9.7, 'Divide the room 50/50: you earn 1000.'],
-    [13.7, 'Everyone agrees? You get nothing. Fence-sitters don\'t count.'],
+    [9.8, 'Divide the room 50/50: you earn 1000.'],
+    [13.8, 'Everyone agrees? You get nothing. Fence-sitters don\'t count.'],
   ];
-  const SPLIT_RULES_CTA = [19.9, 'Three rounds. Go on then.'];
-  const introFor = (mode) => (mode === 'split' ? { rules: SPLIT_RULES, cta: SPLIT_RULES_CTA, vo: 'intro-split-vo', title: 'Divide the room' } : { rules: RULES, cta: RULES_CTA, vo: 'intro-vo', title: 'Pick a side' });
+  const SPLIT_RULES_CTA = [19.8, 'Three rounds. Go on then.'];
+  const introFor = (mode) => (mode === 'split' ? { rules: SPLIT_RULES, cta: SPLIT_RULES_CTA, vo: 'intro-divide-vo', title: 'Divide the room' } : { rules: RULES, cta: RULES_CTA, vo: 'intro-vo', title: 'Pick a side' });
   let introKey = null;
   let stopIntroVo = null;
   function showIntro(p) {
@@ -1221,6 +1221,8 @@
       return t;
     });
     $('faces').replaceChildren(...tokens);
+    // Nobody on the scale: no room needed for faces, so the scale and the banner sit up under the statement.
+    if (!entries.length) $('lane').style.height = '60px';
     if (sounds) entries.forEach((e, i) => later(k * (200 + i * 150 + 450), () => play('plop', i)));
     const landed = k * (200 + entries.length * 150 + 750 + 250);
     const sat = (r.sitOut || []).map((m) => (m.id === state.playerId ? 'You' : m.name));

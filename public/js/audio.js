@@ -191,7 +191,7 @@
       if (!ready() || !sfx[name]) return;
       try { sfx[name](...args); } catch (err) { console.warn('Sound failed', name, err); }
     },
-    preload(names = []) { ['golf-clap', 'intro-vo', 'intro-split-vo', ...names].forEach(load); },
+    preload(names = []) { ['golf-clap', 'intro-vo', 'intro-divide-vo', ...names].forEach(load); },
     // A voiceover from `offset` seconds in (late joiners pick it up mid-way). Returns stop(); the sound toggle
     // mutes it like everything else.
     voice(name, offset = 0) {
