@@ -56,7 +56,7 @@ Inspired by Jackbox's *Split the Room*. 3 rounds:
 - In between, it scales with how close it came: 3 against 1 is worth 500.
 - Fence votes (48–52) don't count either way. A single voter off the fence is worth 500.
 
-[`public/js/dilemmas.js`](public/js/dilemmas.js) has 42 dilemma templates, each with 3 ideas. They're dealt from a shuffled deck, so there are no repeats in a game.
+[`public/js/dilemmas.js`](public/js/dilemmas.js) has 112 dilemma templates, each with 3 ideas: deals, workplace dilemmas and life's big hypotheticals. They're dealt from a shuffled deck, so there are no repeats in a game.
 
 ## Statements
 
