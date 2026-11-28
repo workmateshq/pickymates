@@ -605,7 +605,7 @@
   const RULES_CTA = [30.5, "Five rounds. Let's find out which side you sit on."];
   // Split the room, over sound/intro-split-vo.mp3 (estimated timings until it's recorded):
   // "Hello, dears. This one's called Split the Room. Fill in the blank to make a dilemma so finely balanced, the
-  // room can't agree. A perfect fifty-fifty earns a thousand points. If everyone agrees, you get nothing... which,
+  // room can't agree. A perfect fifty-fifty earns the lion's share of points. If everyone agrees, you get nothing... which,
   // incidentally, is also the prize for winning. Three rounds. Go on then."
   const SPLIT_RULES = [
     [3.8, 'Fill in the blank of your own dilemma. You get 30 seconds.'],
