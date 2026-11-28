@@ -52,12 +52,13 @@ html::after {
   content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
     linear-gradient(180deg, #000 0 4px, #6a6a6a 4px 8px, #3a3a3a 8px 20px, #000 20px 24px) 0 9% / 100% 24px no-repeat,
-    repeating-linear-gradient(90deg, transparent 0 54px, #000 54px 58px, #6a6a6a 58px 62px, #3a3a3a 62px 72px, #000 72px 76px, transparent 76px 116px);
+    repeating-linear-gradient(90deg, transparent 0 54px, #000 54px 58px, #6a6a6a 58px 62px, #3a3a3a 62px 72px, #000 72px 76px, transparent 76px 116px) calc(50% - 7px) 0 / 116px 100% repeat-x;
   opacity: 0.85;
 }
 /* In a game the round's heading row is the crossbar (scale.css), so the background one goes. */
 html:has(body.in-game)::after {
-  background: repeating-linear-gradient(90deg, transparent 0 54px, #000 54px 58px, #6a6a6a 58px 62px, #3a3a3a 62px 72px, #000 72px 76px, transparent 76px 116px);
+  /* One bar lines up with the middle of the screen, and the meter's fence, which is centred there too. */
+  background: repeating-linear-gradient(90deg, transparent 0 54px, #000 54px 58px, #6a6a6a 58px 62px, #3a3a3a 62px 72px, #000 72px 76px, transparent 76px 116px) calc(50% - 7px) 0 / 116px 100% repeat-x;
 }
 body::after {
   content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
