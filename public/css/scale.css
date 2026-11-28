@@ -28,9 +28,11 @@
 .statement {
   width: min(820px, 100%); padding: 22px 28px; border-radius: 22px; text-align: center;
   background: var(--paper); color: var(--ink); border: 4px solid var(--ink); box-shadow: 0 8px 0 #000;
-  transform: rotate(-1deg); position: relative;
+  transform: rotate(-1deg); position: relative; z-index: 2;
+  /* Tucks up over the bottom of the round's crossbar */
+  margin-top: -30px;
 }
-.statement p { font-weight: 900; font-size: clamp(26px, 4.2vw, 46px); line-height: 1.1; letter-spacing: -0.025em; text-wrap: balance; }
+.statement p { font-weight: 900; font-size: clamp(22px, 3.5vw, 38px); line-height: 1.1; letter-spacing: -0.025em; text-wrap: balance; }
 /* Picking -> reveal: the card eases down to make room for the faces (the scale below glides up with it) */
 .statement { transition: padding 0.6s var(--ease); }
 .statement p { transition: font-size 0.6s var(--ease), margin 0.6s var(--ease); }
@@ -38,7 +40,7 @@
 .stage.compact { gap: 8px; }
 /* At the reveal the card hugs its text, which keeps its line breaks (client.js locks its width in em) */
 .stage.compact .statement { padding: 12px 22px; width: auto; max-width: 100%; }
-.stage.compact .statement p { font-size: clamp(20px, 2.8vw, 30px); }
+.stage.compact .statement p { font-size: clamp(18px, 2.3vw, 25px); }
 .stage.compact .stage-help:empty, .stage.compact .placed:empty { display: none; }
 /* Split the room: whose dilemma, the filled-in blank, and the question */
 .statement p.statement-by { font-size: 14px; line-height: 1.2; letter-spacing: 0.06em; font-weight: 900; letter-spacing: 0.02em; color: var(--pc, #6b6b6b); margin-bottom: 8px; text-transform: uppercase; }
@@ -72,7 +74,7 @@
   .scale { padding-inline: calc((100% - round(down, 100% - 2 * var(--edge, 24px), 232px)) / 2); }
 }
 .scale.live { cursor: pointer; }
-.lane { position: relative; height: var(--lane-h, 240px); margin-top: 34px; }
+.lane { position: relative; height: var(--lane-h, 210px); margin-top: 30px; }
 .faces { --size: 68px; --step: 80px; position: absolute; inset: 0; }
 .track {
   position: relative; height: 38px; border-radius: 999px; border: 4px solid var(--ink); overflow: visible;
@@ -213,7 +215,7 @@
 
 @media (max-width: 640px) {
   .scale { --pad: 30px; --edge: 16px; }
-  .lane { --lane-h: 200px; }
+  .lane { --lane-h: 180px; }
   .faces { --size: 52px; --step: 62px; }
   .token.mine { --size: 66px; }
   .statement { padding: 16px 18px; }
