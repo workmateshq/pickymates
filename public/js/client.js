@@ -556,14 +556,14 @@
   // ---------- Intro: how to play ----------
   // Over the voiceover (sound/intro-vo.mp3): `at` is when each line appears (seconds in), on the pauses.
   const RULES = [
-    [3.3, 'A statement pops up. Slide your face from HARD NO to HARD YES.'],
-    [11.9, 'At the buzzer, your camera snaps your reaction.'],
-    [17.3, 'Side with the majority: +400.'],
-    [20.3, 'Split the room 50/50: +800 for everyone off the fence.'],
-    [21.6, 'Stand alone against 3 or more: +300 for the Lone Wolf.'],
-    [23.4, 'Sit on the fence (48 to 52) and lose 100. Pick a side!'],
+    [6.0, 'A statement pops up. Slide your face from HARD NO to HARD YES.'],
+    [15.1, 'At the buzzer, your camera snaps your reaction.'],
+    [20.4, 'Side with the majority: +400.'],
+    [23.2, 'Split the room 50/50: +800 for everyone off the fence.'],
+    [24.6, 'Stand alone against 3 or more: +300 for the Lone Wolf.'],
+    [26.4, 'Sit on the fence (48 to 52) and lose 100. Pick a side!'],
   ];
-  const RULES_CTA = [27.6, "Five rounds. Let's find out what you're picking."];
+  const RULES_CTA = [30.5, "Five rounds. Let's find out which side you sit on."];
   let introKey = null;
   let stopIntroVo = null;
   function showIntro(p) {

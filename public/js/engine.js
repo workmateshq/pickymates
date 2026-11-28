@@ -23,7 +23,7 @@
   const REVEAL_MS = 20000; // faces land, the average, the outcome and the points, then time to argue about it (the host can move on)
   const LEADERBOARD_MS = 5000; // running totals before the next round
   const WINNER_VOS = 5; // sound/winner-01..05.mp3, one a game in turn (the host picks, so everyone hears the same)
-  const INTRO_MS = 32000; // how to play, over the 31 s voiceover (the host can skip it)
+  const INTRO_MS = 35000; // how to play, over the 34 s voiceover (the host can skip it)
   const MAX_SNAPSHOT_CHARS = 120000; // a headshot's data: URL (a 160x160 WebP is ~10-25k)
   const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I/O to avoid confusion with 1/0
   const PLAYER_COLORS = ['#E8432E', '#2E7DD7', '#F5B400', '#3BA55C', '#9B59D0', '#EE7A1F', '#E64E9B', '#1FA9A0'];
