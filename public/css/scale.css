@@ -16,12 +16,11 @@
 .stage-round b { color: var(--text); font-weight: 900; }
 .stage-round .dilemma-count { color: var(--gold); font-weight: 900; }
 .stage-phase { font-family: var(--ui); font-weight: 900; font-size: clamp(18px, 2.6vw, 24px); color: var(--gold); text-align: center; letter-spacing: -0.01em; text-shadow: 0 2px 0 #000; }
-.clock {
-  justify-self: end; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center;
+.clock { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center;
   font-family: var(--display); font-size: 28px; color: var(--ink); background: var(--gold); border: 4px solid var(--ink); box-shadow: 0 4px 0 var(--ink);
   font-variant-numeric: tabular-nums;
 }
-.clock:empty { visibility: hidden; }
+.clock:empty { display: none; }
 .clock.panic { background: var(--red); color: #fff; animation: panic 1s ease-in-out infinite; }
 @keyframes panic { 50% { transform: scale(1.12); } }
 
@@ -173,8 +172,21 @@
   animation: banner-in 0.6s var(--spring) both;
 }
 .banner[hidden] { display: none; }
-#next-btn { width: auto; min-width: 280px; margin: 0; padding: 18px 36px; font-size: 22px; font-weight: 900; animation: banner-in 0.5s var(--spring) both; }
-#next-btn[hidden] { display: none; }
+.stage-right { justify-self: end; display: flex; align-items: center; }
+/* The host's countdown during discussion: "Continue 12", a pill in the clock's style */
+.continue-btn {
+  height: 64px; padding: 0 22px 0 26px; border-radius: 999px; display: inline-flex; align-items: center; gap: 12px; cursor: pointer;
+  font-family: var(--ui); font-weight: 900; font-size: 20px; color: var(--ink); background: var(--gold);
+  border: 4px solid var(--ink); box-shadow: 0 4px 0 var(--ink); animation: continue-in 0.45s var(--spring) both;
+  transition: transform 0.15s var(--ease), filter 0.15s;
+}
+.continue-btn b { font-family: var(--display); font-weight: 400; font-size: 24px; min-width: 1.6ch; text-align: center; font-variant-numeric: tabular-nums; }
+.continue-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.continue-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.continue-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.continue-btn[hidden] { display: none; }
+@keyframes continue-in { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 640px) { .continue-btn { height: 52px; font-size: 16px; padding: 0 16px 0 18px; } .continue-btn b { font-size: 20px; } }
 .banner small { display: block; font-family: var(--ui); font-weight: 800; font-size: 15px; margin-top: 4px; }
 .banner.jackpot { background: linear-gradient(90deg, var(--red), var(--gold), var(--green)); }
 .banner.majority-no { background: var(--red); color: #fff; }
@@ -197,7 +209,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .token.mine.ghost, .statement.pop, .token.drop, .token .pts, .banner, .token.mine.snapped .face, .clock.panic { animation: none !important; opacity: 1; }
+  .continue-btn, .token.mine.ghost, .statement.pop, .token.drop, .token .pts, .banner, .token.mine.snapped .face, .clock.panic { animation: none !important; opacity: 1; }
   .avg-mark, .token.mine { transition: none; }
   .flash.go { animation: none; }
 }

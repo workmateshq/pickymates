@@ -95,7 +95,11 @@
       <div class="stage-head">
         <p class="stage-round" id="stage-round"></p>
         <p class="stage-phase" id="stage-phase"></p>
-        <div class="clock" id="clock" aria-hidden="true"></div>
+        <div class="stage-right">
+          <div class="clock" id="clock" aria-hidden="true"></div>
+          <!-- Discussion time: the host's countdown is a button to move on -->
+          <button class="continue-btn" id="next-btn" type="button" hidden>Continue <b id="next-secs"></b></button>
+        </div>
       </div>
       <div class="statement" id="statement">
         <p class="statement-by" id="statement-by" hidden></p>
@@ -133,7 +137,6 @@
       <p class="stage-help" id="stage-help"></p>
       <div class="placed" id="placed"></div>
       <div class="banner" id="banner" hidden></div>
-      <button class="btn yellow" id="next-btn" type="button" hidden>Continue</button>
     </section>
 
     <div class="flash" id="flash" aria-hidden="true"></div>

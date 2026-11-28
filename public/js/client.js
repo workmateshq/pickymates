@@ -1016,8 +1016,10 @@
       round.lastSec = p.phase === 'lockin' ? secs : null;
       if (p.phase === 'lockin' && left <= 0) snapNow();
     } else if (p.phase === 'reveal' && round.discussing) {
-      clock.textContent = String(secs);
+      // The host gets "Continue 12" to move on early; everyone else just the countdown.
+      clock.textContent = isHost() ? '' : String(secs);
       clock.classList.remove('panic');
+      $('next-secs').textContent = String(Math.max(1, secs));
     } else {
       clock.textContent = '';
       clock.classList.remove('panic');
@@ -1207,10 +1209,6 @@
     // Then time to talk it over (after the outcome line, or the lone wolf's moment in the spotlight).
     later(landed + k * (wolf && sounds ? 6900 : 5200), () => {
       round.discussing = true;
-      // The host's result banner becomes the button to move on.
-      if (isHost()) {
-        $('banner').hidden = true;
-      }
       announce(isHost() ? 'Discussion time. Press Continue when you\'re ready to move on.' : 'Discussion time.');
       tickClock();
     });
