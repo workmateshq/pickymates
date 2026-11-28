@@ -20,7 +20,7 @@ Play it at **https://workmateshq.github.io/pickymates/**, or jump straight into 
 | **Prompt** | 5 s | The statement appears and the announcer reads it. |
 | **Lock in** | 10 s | Drag or tap the scale (or use the keys) to place your face. Your live camera shows in your token. The last 5 seconds tick down. |
 | **Snap** | buzzer | Your camera takes one headshot, and your final spot is sent with it. No face on the scale by the buzzer means you sit the round out. |
-| **Reveal** | 20 s | Faces drop onto the scale 150 ms apart. Faces within ±4 of each other stack up on pins. The room average slides in, then the outcome banner and the points. Then it's discussion time, with a countdown, and the host can press **Next** to move on early. |
+| **Reveal** | 20 s | Faces drop onto the scale 150 ms apart. Faces within ±4 of each other stack up on pins. The room average slides in, then the outcome banner and the points. Then it's discussion time, with a countdown: the host's banner turns into a **Continue** button to move on early. |
 | **Leaderboard** | 5 s | Running totals, then the next round. |
 
 After round 5 comes the podium, with a golf clap and (for a real winner among 2 or more players) a sarcastic winner voiceover from the host.
@@ -47,7 +47,7 @@ Inspired by Jackbox's *Split the Room*. 3 rounds:
 
 1. **Write (30 s)**: everyone gets a different dilemma with a blank, like "You can retire tomorrow on full pay, but ___." Fill it in so the deal is tempting, but not *too* tempting. **Need an idea?** fills in a suggestion. Anyone who runs out of time gets one automatically. The blanks stay secret until each dilemma goes up.
 2. **Vote**: the dilemmas go up one at a time, in a random order. Everyone except the author slides their face from HARD NO to HARD YES, and the buzzer snaps their mugshot, as in Pick a side.
-3. **Reveal**: the faces drop onto the scale and the banner shows the split. Then there's discussion time, and the host can press **Next**. After every dilemma, the leaderboard shows the round's points.
+3. **Reveal**: the faces drop onto the scale and the banner shows the split. Then there's discussion time, and the host can press **Continue**. After the last dilemma of the round, the leaderboard shows the round's points.
 
 **Scoring**: only the author scores, for how evenly the room splits ([`scoring.js`](public/js/scoring.js) `scoreSplit`):
 
@@ -90,7 +90,7 @@ There is no game server. Pickymates is peer-to-peer, so it runs on any static ho
   - The recordings, in `public/sound/`, are the host's voiceovers and the podium golf clap:
     - `intro-vo.mp3` (34 s) plays over the 35-second intro. The rules pop up on its pauses, late joiners hear it from the right point, and skipping stops it.
     - One reveal line a round, the juiciest that applies: `all-on-the-fence-01` (everyone on the fence), then `lone-wolf-01` (with the spotlight), `split-01` (the jackpot), `on-the-fence-01` (someone was taxed) and `majority-01`/`-02`. Variants go by round number, so the whole room hears the same line.
-    - At the podium the golf clap plays, then 2.2 s later `winner-01`..`05` (one a game in turn, picked by the host) while the clap dips under it. Solo games get the clap only.
+    - At the podium the golf clap plays, then 2.2 s later `winner-01`..`05` (one a game in turn, picked by the host) while the clap dips under it. A draw at the top gets `tie-01` instead. Solo games get the clap only.
   - The announcer is a British male `speechSynthesis` voice that reads each statement.
   - One mute toggle covers sound and voice, and it's remembered on your device.
 

@@ -220,7 +220,7 @@
     $('setup-view').style.display = 'none';
     $('room-view').style.display = 'block';
     $('room-code-txt').textContent = payload.roomCode;
-    Audio.preload([...Object.values(OUTCOME_VOS).flat(), ...Array.from({ length: Engine.WINNER_VOS }, (_, i) => `winner-0${i + 1}`)]);
+    Audio.preload([...Object.values(OUTCOME_VOS).flat(), ...Array.from({ length: Engine.WINNER_VOS }, (_, i) => `winner-0${i + 1}`), 'tie-01']);
     renderCam();
     $('lobby-card').classList.toggle('link-room', state.linkRoom);
     renderSlots();
@@ -1207,7 +1207,11 @@
     // Then time to talk it over (after the outcome line, or the lone wolf's moment in the spotlight).
     later(landed + k * (wolf && sounds ? 6900 : 5200), () => {
       round.discussing = true;
-      announce(isHost() ? 'Discussion time. Press Next when you\'re ready to move on.' : 'Discussion time.');
+      // The host's result banner becomes the button to move on.
+      if (isHost()) {
+        $('banner').hidden = true;
+      }
+      announce(isHost() ? 'Discussion time. Press Continue when you\'re ready to move on.' : 'Discussion time.');
       tickClock();
     });
   }
@@ -1277,7 +1281,9 @@
     if (winners.length) confetti();
     // The golf clap always; the winner voiceover (picked by the host) only for a real winner among 2 or more players.
     const vo = state.over && state.over.winnerVo;
-    Audio.podium(winners.length && standings.length > 1 && vo ? `winner-0${Math.min(Engine.WINNER_VOS, Math.max(1, vo))}` : null);
+    // A draw at the top gets its own line ("It's a tie? How anticlimactic...").
+    const winnerVo = winners.length > 1 ? 'tie-01' : `winner-0${Math.min(Engine.WINNER_VOS, Math.max(1, vo || 1))}`;
+    Audio.podium(winners.length && standings.length > 1 ? winnerVo : null);
     announce(`${title} ${standings.map((r) => `${r.name} ${r.total}`).join(', ')}.`);
   }
 
