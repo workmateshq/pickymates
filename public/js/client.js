@@ -253,9 +253,9 @@
     const count = state.lobby.players.length;
     const host = everyone().find((m) => m.id === state.hostId);
     const need = (mode) => Math.max(0, minPlayers(mode) - count);
-    const note = (mode, blurb) => (need(mode) ? `Needs ${need(mode)} more player${need(mode) === 1 ? '' : 's'}` : `${blurb} ${count === 1 ? 'Solo' : `${count} players`}.`);
-    $('start-pick-note').textContent = note('pick', 'React to cheeky statements.');
-    $('start-split-note').textContent = note('split', 'Write your own dilemmas.');
+    const note = (mode, blurb) => (need(mode) ? `Needs ${need(mode)} more player${need(mode) === 1 ? '' : 's'}` : blurb);
+    $('start-pick-note').textContent = note('pick', 'React to cheeky statements. 1 to 8 players.');
+    $('start-split-note').textContent = note('split', 'Write your own dilemmas. 3 to 8 players.');
     $('start-btn').disabled = need('pick') > 0;
     $('start-split-btn').disabled = need('split') > 0;
     $('start-btn').closest('.modes').hidden = !(isHost() && !state.lobby.started);
