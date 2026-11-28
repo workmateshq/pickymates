@@ -68,7 +68,7 @@ There is no game server. Pickymates is peer-to-peer, so it runs on any static ho
     - `intro-vo.mp3` (31 s) plays over the 32-second intro. The rules pop up on its pauses, late joiners hear it from the right point, and skipping stops it.
     - One reveal line a round, the juiciest that applies: `all-on-the-fence-01` (everyone on the fence), then `lone-wolf-01` (with the spotlight), `split-01` (the jackpot), `on-the-fence-01` (someone was taxed) and `majority-01`/`-02`. Variants go by round number, so the whole room hears the same line.
     - At the podium the golf clap plays, then 2.2 s later `winner-01`..`05` (one a game in turn, picked by the host) while the clap dips under it. Solo games get the clap only.
-  - The announcer is a British female `speechSynthesis` voice that reads each statement.
+  - The announcer is a British male `speechSynthesis` voice that reads each statement.
   - One mute toggle covers sound and voice, and it's remembered on your device.
 
 ### Files
