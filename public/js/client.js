@@ -3,17 +3,21 @@
   const Engine = window.PickymatesEngine;
   const Audio = window.PickymatesAudio;
   const Camera = window.PickymatesCamera;
+  const Dilemmas = window.PickymatesDilemmas;
   const PARAMS = new URLSearchParams(location.search);
   const DEBUG = PARAMS.has('debug');
-  // ?debug&lockin=N shortens the lock-in timer; ?debug&nointro skips the intro; ?debug&min=N needs N players to start.
-  const startOptions = () => {
-    const o = {};
+  // ?debug&lockin=N / &write=N shorten the lock-in / writing timers; ?debug&nointro skips the intro; ?debug&min=N
+  // needs N players to start.
+  const startOptions = (mode = 'pick') => {
+    const o = { mode };
+    if (DEBUG && PARAMS.has('write')) o.writeSeconds = Number(PARAMS.get('write')) || undefined;
     if (DEBUG && PARAMS.has('lockin')) o.lockinSeconds = Number(PARAMS.get('lockin')) || undefined;
     if (DEBUG && PARAMS.has('nointro')) o.intro = false;
     if (DEBUG && PARAMS.has('min')) o.minPlayers = Number(PARAMS.get('min')) || 1;
-    return Object.keys(o).length ? o : undefined;
+    return o;
   };
-  const MIN_PLAYERS = DEBUG && PARAMS.has('min') ? Number(PARAMS.get('min')) || 1 : Engine.MIN_PLAYERS;
+  const DEBUG_MIN = DEBUG && PARAMS.has('min') ? Number(PARAMS.get('min')) || 1 : null;
+  const minPlayers = (mode) => DEBUG_MIN || (mode === 'split' ? Engine.SPLIT_MIN_PLAYERS : Engine.MIN_PLAYERS);
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -222,10 +226,13 @@
     renderSlots();
     const count = state.lobby.players.length;
     const host = everyone().find((m) => m.id === state.hostId);
-    const enough = count >= MIN_PLAYERS;
-    $('start-btn').textContent = !enough ? `Need ${MIN_PLAYERS - count} more player${MIN_PLAYERS - count === 1 ? '' : 's'}` : count === 1 ? 'Start solo' : `Start with ${count} players`;
-    $('start-btn').disabled = !enough;
-    $('start-btn').style.display = isHost() && !state.lobby.started ? 'block' : 'none';
+    const need = (mode) => Math.max(0, minPlayers(mode) - count);
+    const note = (mode, blurb) => (need(mode) ? `Needs ${need(mode)} more player${need(mode) === 1 ? '' : 's'}` : `${blurb} ${count === 1 ? 'Solo' : `${count} players`}.`);
+    $('start-pick-note').textContent = note('pick', 'React to cheeky statements.');
+    $('start-split-note').textContent = note('split', 'Write your own dilemmas.');
+    $('start-btn').disabled = need('pick') > 0;
+    $('start-split-btn').disabled = need('split') > 0;
+    $('start-btn').closest('.modes').hidden = !(isHost() && !state.lobby.started);
     $('rejoin-btn').style.display = state.lobby.started && state.away ? 'block' : 'none';
     let wait = '';
     if (state.lobby.started) wait = state.away ? 'A game is on right now.' : '';
@@ -358,13 +365,18 @@
     });
   });
 
+  let lastMode = 'pick';
   $('start-btn').addEventListener('click', () => {
     Audio.wake();
-    net.emit('startGame', startOptions());
+    net.emit('startGame', startOptions('pick'));
+  });
+  $('start-split-btn').addEventListener('click', () => {
+    Audio.wake();
+    net.emit('startGame', startOptions('split'));
   });
   $('again-btn').addEventListener('click', () => {
     Audio.wake();
-    net.emit('startGame', startOptions());
+    net.emit('startGame', startOptions(lastMode));
   });
   $('rejoin-btn').addEventListener('click', () => {
     Audio.wake();
@@ -411,7 +423,7 @@
     state.phase = null;
     state.away = false;
     showLobby();
-    $('start-btn').style.display = 'none';
+    $('start-btn').closest('.modes').hidden = true;
     $('rejoin-btn').style.display = 'none';
     showError('');
     $('reconnect-hint').textContent = message;
@@ -478,7 +490,8 @@
     Audio.stopPodium();
     state.away = false;
     state.over = null;
-    state.game = { id: payload.game, order: payload.order, totals: payload.totals || [] };
+    state.game = { id: payload.game, mode: payload.mode || 'pick', order: payload.order, totals: payload.totals || [] };
+    lastMode = state.game.mode;
     applyLobby(payload);
     $('reconnect-hint').style.display = 'none';
     enterGame();
@@ -564,6 +577,16 @@
     [26.4, 'Sit on the fence (48 to 52) and lose 100. Pick a side!'],
   ];
   const RULES_CTA = [30.5, "Five rounds. Let's find out which side you sit on."];
+  // Split the room, over sound/intro-split-vo.mp3 (it just shows the lines until that's recorded).
+  const SPLIT_RULES = [
+    [5.0, 'Each round you get a dilemma with a blank. Fill it in, in 30 seconds.'],
+    [10.5, 'Make the deal tempting... but not too tempting.'],
+    [14.5, 'Everyone else slides their face from HARD NO to HARD YES.'],
+    [18.5, 'You score for how evenly the room splits: a perfect 50/50 is 1000.'],
+    [22.5, 'Everyone agrees? You get nothing. Fence-sitters don\'t count.'],
+  ];
+  const SPLIT_RULES_CTA = [26.0, 'Three rounds. Split the room!'];
+  const introFor = (mode) => (mode === 'split' ? { rules: SPLIT_RULES, cta: SPLIT_RULES_CTA, vo: 'intro-split-vo', title: 'Split the room' } : { rules: RULES, cta: RULES_CTA, vo: 'intro-vo', title: 'Pick a side' });
   let introKey = null;
   let stopIntroVo = null;
   function showIntro(p) {
@@ -575,19 +598,21 @@
     const started = p.phaseEndsAt - p.phaseMs;
     const elapsed = Math.max(0, (net.hostNow() - started) / 1000);
     const total = Math.max(0.1, p.phaseMs / 1000);
-    $('intro-rules').innerHTML = RULES.map(([at, text]) => `<li style="animation-delay:${Math.max(0, at - elapsed).toFixed(2)}s">${esc(text)}</li>`).join('');
-    $('intro-cta').textContent = RULES_CTA[1];
-    $('intro-cta').style.animationDelay = `${Math.max(0, RULES_CTA[0] - elapsed).toFixed(2)}s`;
+    const def = introFor(p.mode);
+    $('intro-kicker').textContent = `How to play: ${def.title}`;
+    $('intro-rules').innerHTML = def.rules.map(([at, text]) => `<li style="animation-delay:${Math.max(0, at - elapsed).toFixed(2)}s">${esc(text)}</li>`).join('');
+    $('intro-cta').textContent = def.cta[1];
+    $('intro-cta').style.animationDelay = `${Math.max(0, def.cta[0] - elapsed).toFixed(2)}s`;
     const bar = $('intro-progress');
     bar.style.transition = 'none';
     bar.style.width = `${Math.min(100, (elapsed / total) * 100)}%`;
     void bar.offsetWidth;
     bar.style.transition = `width ${Math.max(0, total - elapsed).toFixed(2)}s linear`;
     bar.style.width = '100%';
-    announce(`How to play. ${RULES.map((r) => r[1]).join(' ')}`);
+    announce(`How to play. ${def.rules.map((r) => r[1]).join(' ')}`);
     hush();
     if (stopIntroVo) stopIntroVo();
-    stopIntroVo = Audio.voice('intro-vo', elapsed);
+    stopIntroVo = Audio.voice(def.vo, elapsed);
   }
   function hideIntro() {
     $('intro-overlay').classList.remove('show');
@@ -602,12 +627,16 @@
   });
 
   // ---------- A round: the statement and the scale ----------
-  const PHASE_LABEL = { prompt: 'Get ready...', lockin: 'Pick your side!', snap: 'Say cheese!', reveal: 'The reveal', leaderboard: 'Leaderboard' };
+  const PHASE_LABEL = { write: 'Write your dilemma!', prompt: 'Get ready...', lockin: 'Pick your side!', snap: 'Say cheese!', reveal: 'The reveal', leaderboard: 'Leaderboard' };
   const SIDE_WORD = { no: 'No', fence: 'On the fence', yes: 'Yes' };
   const STATEMENT_VOICE_DELAY_MS = 1300;
   const round = { key: null, num: 0, pos: null, sentPos: null, submitted: false, revealKey: null, timers: [], dragging: false };
-  const roundKey = (p) => `${state.game ? state.game.id : 0}:${p.round}`;
-  const amPlaying = (p) => !!(p && p.players && p.players.includes(state.playerId));
+  // A new key for each statement (and, in Split the room, each round's writing and each dilemma).
+  const roundKey = (p) => `${state.game ? state.game.id : 0}:${p.round}:${p.phase === 'write' ? 'w' : p.dilemma ? p.dilemma.index : ''}`;
+  // Who's on the scale: every player, but not the author of the dilemma being voted on.
+  const amPlaying = (p) => !!(p && (p.voters || p.players) && (p.voters || p.players).includes(state.playerId));
+  const amWriter = (p) => !!(p && p.players && p.players.includes(state.playerId));
+  const amAuthor = (p) => !!(p && p.dilemma && p.dilemma.author.id === state.playerId);
   const isLive = () => {
     const p = state.phase;
     return !!p && p.phase === 'lockin' && amPlaying(p) && !round.submitted && !state.away;
@@ -639,34 +668,83 @@
     round.revealKey = null;
     round.lastSec = null;
     round.discussing = false;
+    round.focused = false;
+    $('write-input').value = '';
     $('faces').replaceChildren();
     $('lane').style.height = '';
     $('banner').hidden = true;
     $('avg').hidden = true;
     $('spotlight').classList.remove('show');
-    $('statement-text').textContent = p.statement || '';
+    round.written = '';
+    round.done = false;
+    renderStatement(p);
     replay($('statement'), 'pop');
     if (p.phase === 'prompt' || p.phase === 'lockin') {
       play('whoop');
       hush();
+      const ask = p.dilemma ? Dilemmas.TEMPLATES[p.dilemma.template].ask : '';
       // A beat after the card lands, so everyone reads it before the announcer does.
-      later(STATEMENT_VOICE_DELAY_MS, () => say(p.statement, { cancel: true }));
+      later(STATEMENT_VOICE_DELAY_MS, () => say(`${p.statement}${ask ? ` ${ask}` : ''}`, { cancel: true }));
+    }
+  }
+
+  // The statement card: a statement, or (Split the room) a dilemma with its blank filled in and highlighted.
+  function renderStatement(p, typed) {
+    const by = $('statement-by');
+    const ask = $('statement-ask');
+    by.hidden = true;
+    ask.hidden = true;
+    let template = null;
+    let answer = '';
+    if (p.phase === 'write') {
+      const mine = p.write && p.write.templates[state.playerId];
+      if (mine === undefined) {
+        $('statement-text').textContent = 'The players are writing their dilemmas...';
+        return;
+      }
+      template = Dilemmas.TEMPLATES[mine];
+      answer = typed !== undefined ? typed : round.written;
+      by.textContent = 'Your dilemma';
+      by.style.removeProperty('--pc');
+    } else if (p.dilemma) {
+      template = Dilemmas.TEMPLATES[p.dilemma.template];
+      answer = p.dilemma.answer;
+      const a = p.dilemma.author;
+      by.textContent = a.id === state.playerId ? 'Your dilemma' : `${a.name}'s dilemma`;
+      by.style.setProperty('--pc', a.color);
+    }
+    if (!template) {
+      $('statement-text').textContent = p.statement || '';
+      return;
+    }
+    by.hidden = false;
+    const [before, after] = template.text.split('___');
+    $('statement-text').innerHTML = `${esc(before)}${answer ? `<mark>${esc(answer)}</mark>` : '<mark class="blank">______</mark>'}${esc(after)}`;
+    if (template.ask) {
+      ask.textContent = template.ask;
+      ask.hidden = false;
     }
   }
 
   function showStage(p, force) {
     $('stage').hidden = false;
-    if (roundKey(p) !== round.key) newRound(p);
-    $('stage-round').innerHTML = `Round <b>${p.round}</b> of ${p.rounds}`;
+    // The leaderboard sits over the last reveal (in Split the room it doesn't name a dilemma).
+    if (p.phase !== 'leaderboard' && roundKey(p) !== round.key) newRound(p);
+    $('stage-round').innerHTML = `Round <b>${p.round}</b> of ${p.rounds}${p.dilemma ? ` <span class="dilemma-count">· ${p.dilemma.index + 1}/${p.dilemma.count}</span>` : ''}`;
+    $('scale-box').hidden = p.phase === 'write';
+    $('write-box').hidden = !(p.phase === 'write' && amWriter(p));
     const phaseChanged = $('stage').dataset.phase !== `${round.key}:${p.phase}`;
     $('stage').dataset.phase = `${round.key}:${p.phase}`;
     $('stage-phase').textContent = PHASE_LABEL[p.phase] || '';
     $('stage').classList.toggle('compact', p.phase === 'reveal' || p.phase === 'leaderboard');
     const picking = p.phase === 'prompt' || p.phase === 'lockin' || p.phase === 'snap';
-    if (picking) {
+    if (p.phase === 'write') {
+      renderWrite(p);
+      if (phaseChanged) announce(amWriter(p) ? `Round ${p.round}. Fill in the blank of your dilemma. You have ${Math.round(p.phaseMs / 1000)} seconds.` : 'The players are writing their dilemmas.');
+    } else if (picking) {
       renderPicking(p);
       if (phaseChanged) {
-        if (p.phase === 'prompt') announce(`Round ${p.round} of ${p.rounds}. ${p.statement}`);
+        if (p.phase === 'prompt') announce(`${p.dilemma ? `${p.dilemma.author.name}'s dilemma` : `Round ${p.round} of ${p.rounds}`}. ${p.statement}`);
         if (p.phase === 'lockin') announce(amPlaying(p) ? 'Pick your side now. Use the arrow keys or tap the scale.' : 'The players are picking their sides.');
       }
       if (p.phase === 'snap') snapNow();
@@ -696,7 +774,7 @@
     }
     if (mine) mine.hidden = !playing || p.phase === 'prompt';
     const placed = new Set(p.placed || []);
-    const ids = p.players || [];
+    const ids = p.voters || p.players || [];
     $('placed').replaceChildren(...(p.phase === 'prompt' ? [] : ids.map((id) => {
       const m = memberById(id) || { name: 'Someone', color: '#888' };
       const chip = document.createElement('div');
@@ -710,7 +788,8 @@
   function renderHelp(p) {
     const playing = amPlaying(p);
     let help = '';
-    if (p.phase === 'prompt') help = playing ? 'Hard no or hard yes? Get ready to pick a side...' : 'Get ready...';
+    if (amAuthor(p)) help = p.phase === 'prompt' ? '<b>Your dilemma is up!</b> Fingers crossed for a 50/50.' : 'It\'s your dilemma: sit back and watch the room split.';
+    else if (p.phase === 'prompt') help = playing ? 'Hard no or hard yes? Get ready to pick a side...' : 'Get ready...';
     else if (!playing) help = 'You\'re watching: the players are picking their sides.';
     else if (round.submitted) help = round.pos === null ? 'Too slow! You sat this round out.' : '<b>Locked in!</b> Waiting for the reveal...';
     else if (round.pos === null) help = 'Drag or tap the scale to place your face. <b>Arrow keys</b> work too.';
@@ -718,6 +797,67 @@
     else help = 'Keep sliding until the buzzer.';
     $('stage-help').innerHTML = help;
   }
+
+  // ---------- Split the room: writing ----------
+  function renderWrite(p) {
+    const writing = amWriter(p);
+    const done = new Set((p.write && p.write.done) || []);
+    round.done = done.has(state.playerId);
+    const input = $('write-input');
+    input.disabled = round.done;
+    $('write-done').textContent = round.done ? 'Edit' : 'Done';
+    $('write-idea').disabled = round.done;
+    if (writing && !round.done && document.activeElement !== input && !round.focused) {
+      round.focused = true;
+      setTimeout(() => input.focus({ preventScroll: true }), 300);
+    }
+    renderStatement(p);
+    $('placed').replaceChildren(...(p.players || []).map((id) => {
+      const m = memberById(id) || { name: 'Someone', color: '#888' };
+      const chip = document.createElement('div');
+      chip.className = `chip-p${done.has(id) ? ' in' : ''}`;
+      chip.style.setProperty('--pc', m.color);
+      chip.innerHTML = `${avatarImg(m.name, 'chip-av')}<span class="name">${esc(id === state.playerId ? 'You' : m.name)}</span>`;
+      return chip;
+    }));
+    $('stage-help').innerHTML = !writing ? 'The players are writing. Get ready to pick a side on each one.'
+      : round.done ? '<b>Done!</b> Waiting for everyone else...'
+        : 'Make it tempting, but not <i>too</i> tempting. You want the room to split 50/50.';
+  }
+  let answerTimer = null;
+  function sendAnswer() {
+    clearTimeout(answerTimer);
+    const p = state.phase;
+    if (!p || p.phase !== 'write') return;
+    net.emit('input', { type: 'answer', round: p.round, text: round.written });
+  }
+  $('write-input').addEventListener('input', () => {
+    round.written = $('write-input').value;
+    if (state.phase && state.phase.phase === 'write') renderStatement(state.phase);
+    clearTimeout(answerTimer);
+    answerTimer = setTimeout(sendAnswer, 250);
+  });
+  $('write-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('write-done').click(); });
+  $('write-idea').addEventListener('click', () => {
+    const p = state.phase;
+    const mine = p && p.write && p.write.templates[state.playerId];
+    if (mine === undefined) return;
+    const ideas = Dilemmas.TEMPLATES[mine].ideas.filter((i) => i !== round.written);
+    round.written = ideas[Math.floor(Math.random() * ideas.length)];
+    $('write-input').value = round.written;
+    renderStatement(p);
+    sendAnswer();
+    $('write-input').focus();
+  });
+  $('write-done').addEventListener('click', () => {
+    const p = state.phase;
+    if (!p || p.phase !== 'write') return;
+    clearTimeout(answerTimer);
+    round.done = !round.done;
+    net.emit('input', { type: 'done', round: p.round, text: round.written, done: round.done });
+    renderWrite({ ...p, write: { ...p.write, done: round.done ? [...p.write.done, state.playerId] : p.write.done.filter((id) => id !== state.playerId) } });
+    if (!round.done) $('write-input').focus();
+  });
 
   // Your live face in your token while you pick.
   let previewOn = false;
@@ -864,7 +1004,12 @@
     if (!p || state.away || $('stage').hidden) { clock.textContent = ''; return; }
     const left = Math.max(0, p.phaseEndsAt - net.hostNow());
     const secs = Math.ceil(left / 1000);
-    if (p.phase === 'lockin' || p.phase === 'prompt') {
+    if (p.phase === 'write') {
+      clock.textContent = String(secs);
+      clock.classList.toggle('panic', secs <= 5);
+      if (secs !== round.lastSec && secs >= 1 && secs <= 5 && left > 0) play('tick', secs);
+      round.lastSec = secs;
+    } else if (p.phase === 'lockin' || p.phase === 'prompt') {
       clock.textContent = String(secs);
       clock.classList.toggle('panic', p.phase === 'lockin' && secs <= 3);
       if (p.phase === 'lockin' && secs !== round.lastSec && secs >= 1 && secs <= 5 && left > 0) play('tick', secs);
@@ -924,6 +1069,17 @@
     return e.points ? { cls: '', text: `+${e.points}` } : { cls: 'zero', text: '+0' };
   }
   function outcomeText(r) {
+    if (r.mode === 'split') {
+      const who = r.author.id === state.playerId ? 'you' : r.author.name;
+      const c = r.counts || { no: 0, yes: 0, fence: 0 };
+      const tally = `${c.no} no, ${c.yes} yes${c.fence ? `, ${c.fence} on the fence` : ''}`;
+      const pts = `+${r.authorPoints} for ${who}`;
+      if (r.outcome === 'perfect') return { cls: 'jackpot', title: 'Perfect split!', sub: `${tally}. ${pts}!` };
+      if (r.outcome === 'unanimous') return { cls: `majority-${c.yes ? 'yes' : 'no'}`, title: `Unanimous ${c.yes ? 'YES' : 'NO'}!`, sub: `${tally}. Nothing for ${who}.` };
+      if (r.outcome === 'split') return { cls: 'none', title: 'Close, but no 50/50', sub: `${tally}. ${pts}.` };
+      if (r.outcome === 'fence') return { cls: 'none', title: 'Everyone sat on the fence!', sub: `Nothing for ${who}.` };
+      return { cls: 'empty', title: 'Nobody picked a side!', sub: `Nothing for ${who}.` };
+    }
     const taxed = r.entries.filter((e) => e.taxed).length;
     const tax = taxed ? ` Fence sitters lose 100.` : '';
     if (r.outcome === 'jackpot') return { cls: 'jackpot', title: '50/50 Split Jackpot!', sub: `+800 for everyone off the fence.${tax}` };
@@ -945,6 +1101,13 @@
     majority: ['majority-01', 'majority-02'],
   };
   function outcomeVo(r) {
+    if (r.mode === 'split') {
+      const c = r.counts || {};
+      const kind = r.outcome === 'perfect' ? 'jackpot' : r.outcome === 'fence' ? 'allFence' : c.fence ? 'fence' : r.outcome === 'unanimous' ? 'majority' : null;
+      if (!kind) return null;
+      const list = OUTCOME_VOS[kind];
+      return { kind, name: list[(r.round - 1) % list.length] };
+    }
     const allFence = r.entries.length > 0 && r.entries.every((e) => e.taxed);
     const kind = allFence ? 'allFence' : r.loneWolf ? 'loneWolf' : r.outcome === 'jackpot' ? 'jackpot'
       : r.entries.some((e) => e.taxed) ? 'fence' : r.outcome === 'majority' ? 'majority' : null;
@@ -1008,13 +1171,14 @@
       b.innerHTML = `${esc(out.title)}<small>${esc(out.sub)}</small>`;
       b.hidden = false;
       if (k) replay(b, 'banner');
-      if (sounds) play(r.outcome === 'jackpot' ? 'jackpot' : r.outcome === 'majority' ? 'majority' : 'bonk');
-      const mine = r.entries.find((e) => e.id === state.playerId);
+      const big = r.outcome === 'jackpot' || r.outcome === 'perfect';
+      if (sounds) play(big ? 'jackpot' : r.outcome === 'majority' || r.outcome === 'split' ? 'majority' : 'bonk');
+      const mine = r.mode === 'split' ? null : r.entries.find((e) => e.id === state.playerId);
       announce(`${out.title} ${out.sub}${r.mean !== null ? ` Room average ${Math.round(r.mean)}.` : ''}${mine ? ` You placed at ${mine.position} and ${mine.change >= 0 ? 'gained' : 'lost'} ${Math.abs(mine.change)}.` : ''}`);
-      if (sounds && r.outcome === 'jackpot') confetti();
+      if (sounds && big) confetti();
     });
-    // Points over each face
-    later(landed + k * 1800, () => {
+    // Points over each face (in Split the room only the author scores, in the banner)
+    if (r.mode !== 'split') later(landed + k * 1800, () => {
       tokens.forEach((t, i) => {
         const e = entries[i];
         const badge = badgeFor(e);
@@ -1055,7 +1219,7 @@
   // ---------- Leaderboard ----------
   function showStandings(p) {
     const totals = (p.totals || []).slice().sort((a, b) => b.total - a.total || (a.number || 0) - (b.number || 0));
-    const changes = new Map(((p.result && p.result.entries) || []).map((e) => [e.id, e.change]));
+    const changes = p.changes ? new Map(Object.entries(p.changes)) : new Map(((p.result && p.result.entries) || []).map((e) => [e.id, e.change]));
     const key = `${round.key}:board`;
     $('standings-kicker').textContent = `After round ${p.round} of ${p.rounds}`;
     $('standings-title').textContent = p.round >= p.rounds ? 'Final scores' : 'Leaderboard';

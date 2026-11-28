@@ -50,8 +50,11 @@
           <button class="btn small yellow" id="cam-btn" type="button">Turn camera on</button>
         </div>
       </div>
-      <p class="rules-line">Play solo or with up to 8 mates. Slide your face from <b>Hard no</b> to <b>Hard yes</b>, side with the room, and <b>never sit on the fence</b>.</p>
-      <button class="btn" id="start-btn">Start game</button>
+      <p class="rules-line">Slide your face from <b>Hard no</b> to <b>Hard yes</b>, and <b>never sit on the fence</b>. Pick a game:</p>
+      <div class="modes">
+        <button class="btn mode-btn" id="start-btn" type="button"><b>Pick a side</b><small id="start-pick-note">React to cheeky statements. 1 to 8 players.</small></button>
+        <button class="btn yellow mode-btn" id="start-split-btn" type="button"><b>Split the room</b><small id="start-split-note">Write your own dilemmas. 3 to 8 players.</small></button>
+      </div>
       <button class="btn yellow" id="rejoin-btn" style="display:none;">Back to the game</button>
       <p class="wait-msg" id="wait-msg"></p>
       <button class="btn ghost link-only" id="home-btn">Create or join a new room</button>
@@ -94,7 +97,20 @@
         <p class="stage-phase" id="stage-phase"></p>
         <div class="clock" id="clock" aria-hidden="true"></div>
       </div>
-      <div class="statement" id="statement"><p id="statement-text"></p></div>
+      <div class="statement" id="statement">
+        <p class="statement-by" id="statement-by" hidden></p>
+        <p id="statement-text"></p>
+        <p class="statement-ask" id="statement-ask" hidden></p>
+      </div>
+
+      <!-- Split the room: fill in your dilemma's blank -->
+      <div class="write-box" id="write-box" hidden>
+        <input type="text" id="write-input" maxlength="70" autocomplete="off" spellcheck="true" placeholder="Fill in the blank..." aria-label="Fill in the blank">
+        <div class="write-actions">
+          <button class="btn ghost small" id="write-idea" type="button">Need an idea?</button>
+          <button class="btn small" id="write-done" type="button">Done</button>
+        </div>
+      </div>
 
       <div class="scale" id="scale-box">
         <div class="lane" id="lane">
@@ -133,7 +149,7 @@
 
     <div class="overlay intro-overlay" id="intro-overlay">
       <div class="card intro-card">
-        <p class="kicker">How to play</p>
+        <p class="kicker" id="intro-kicker">How to play</p>
         <p class="big-title">Pickymates</p>
         <ul class="intro-rules" id="intro-rules"></ul>
         <p class="intro-cta" id="intro-cta"></p>
@@ -173,6 +189,7 @@
   <script src="js/config.js?v=__BUILD__"></script>
   <script src="js/statements.js?v=__BUILD__"></script>
   <script src="js/scoring.js?v=__BUILD__"></script>
+  <script src="js/dilemmas.js?v=__BUILD__"></script>
   <script src="js/engine.js?v=__BUILD__"></script>
   <script src="js/net.js?v=__BUILD__"></script>
   <script src="js/camera.js?v=__BUILD__"></script>

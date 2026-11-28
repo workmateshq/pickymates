@@ -14,6 +14,7 @@
 }
 .stage-round { font-weight: 800; color: #d6d1c7; font-size: 17px; padding-left: 8px; text-shadow: 0 2px 0 #000; }
 .stage-round b { color: var(--text); font-weight: 900; }
+.stage-round .dilemma-count { color: var(--gold); font-weight: 900; }
 .stage-phase { font-family: var(--ui); font-weight: 900; font-size: clamp(18px, 2.6vw, 24px); color: var(--gold); text-align: center; letter-spacing: -0.01em; text-shadow: 0 2px 0 #000; }
 .clock {
   justify-self: end; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center;
@@ -35,6 +36,22 @@
 .stage.compact .statement { padding: 12px 22px; }
 .stage.compact .statement p { font-size: clamp(20px, 2.8vw, 30px); }
 .stage.compact .stage-help:empty, .stage.compact .placed:empty { display: none; }
+/* Split the room: whose dilemma, the filled-in blank, and the question */
+.statement p.statement-by { font-size: 14px; line-height: 1.2; letter-spacing: 0.06em; font-weight: 900; letter-spacing: 0.02em; color: var(--pc, #6b6b6b); margin-bottom: 8px; text-transform: uppercase; }
+.statement-by[hidden], .statement-ask[hidden] { display: none; }
+.statement p.statement-ask { font-size: clamp(16px, 2vw, 20px); line-height: 1.2; letter-spacing: 0; font-weight: 800; color: #6b665e; margin-top: 10px; }
+.statement mark { background: none; color: inherit; box-shadow: inset 0 -0.28em 0 var(--gold); padding: 0 0.08em; }
+.statement mark.blank { color: #9a948a; box-shadow: inset 0 -0.12em 0 #9a948a; }
+.stage.compact .statement p.statement-ask { display: none; }
+.stage.compact .statement p.statement-by { font-size: 12px; margin-bottom: 4px; }
+/* Writing */
+.write-box { width: min(720px, 100%); display: flex; flex-direction: column; gap: 10px; }
+.write-box[hidden] { display: none; }
+.write-box input { font-size: 20px; text-align: left; margin: 0; }
+.write-box input:disabled { opacity: 0.6; }
+.write-actions { display: flex; justify-content: space-between; gap: 10px; }
+.write-actions .btn.small { padding: 11px 18px; font-size: 15px; }
+#scale-box[hidden] { display: none; }
 .statement.pop { animation: statement-in 0.6s var(--spring) both; }
 @keyframes statement-in { from { transform: rotate(-6deg) scale(0.6); opacity: 0; } to { transform: rotate(-1deg); opacity: 1; } }
 

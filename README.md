@@ -1,10 +1,15 @@
 # Pickymates
 
-A fast "this or that" party game for 1 to 8 players (plus a crowd that watches). Each round has a polarising statement. Slide your face from **HARD NO** to **HARD YES**, and at the buzzer your camera snaps your reaction. Then everyone's faces drop onto the same scale.
+A fast "this or that" party game for 1 to 8 players (plus a crowd that watches). Slide your face from **HARD NO** to **HARD YES**, and at the buzzer your camera snaps your reaction. Then everyone's faces drop onto the same scale.
+
+There are two games, picked by the host in the lobby:
+
+- **Pick a side** (1 to 8 players): everyone reacts to the same cheeky statement, and scores for siding with the room.
+- **Split the room** (3 to 8 players): everyone writes their own dilemma, and scores for how evenly the room splits on it. See [Split the room](#split-the-room).
 
 Play it at **https://workmateshq.github.io/pickymates/**, or jump straight into a shared room at **https://workmateshq.github.io/pickymates/mate**.
 
-## How to play
+## How to play: Pick a side
 
 1. **Create a room** and share the link or the 4-letter code. Anyone after the first 8 joins the crowd and watches.
 2. **Turn your camera on** in the lobby (optional). Without it, you play as your avatar.
@@ -36,6 +41,23 @@ Each position *x* is from 0 to 100. *x̄* is the room average.
 
 The rules live in one pure, deterministic module, [`public/js/scoring.js`](public/js/scoring.js) (`scoreRound(positions)`).
 
+## Split the room
+
+Inspired by Jackbox's *Split the Room*. 3 rounds:
+
+1. **Write (30 s)**: everyone gets a different dilemma with a blank, like "You can retire tomorrow on full pay, but ___." Fill it in so the deal is tempting, but not *too* tempting. **Need an idea?** fills in a suggestion. Anyone who runs out of time gets one automatically. The blanks stay secret until each dilemma goes up.
+2. **Vote**: the dilemmas go up one at a time, in a random order. Everyone except the author slides their face from HARD NO to HARD YES, and the buzzer snaps their mugshot, as in Pick a side.
+3. **Reveal**: the faces drop onto the scale and the banner shows the split. Then there's discussion time, and the host can press **Next**. After every dilemma, the leaderboard shows the round's points.
+
+**Scoring**: only the author scores, for how evenly the room splits ([`scoring.js`](public/js/scoring.js) `scoreSplit`):
+
+- A perfect split (equal sides, or one apart with an odd number of voters) is worth **1000**.
+- A unanimous room is worth **0**.
+- In between, it scales with how close it came: 3 against 1 is worth 500.
+- Fence votes (48–52) don't count either way. A single voter off the fence is worth 500.
+
+[`public/js/dilemmas.js`](public/js/dilemmas.js) has 42 dilemma templates, each with 3 ideas. They're dealt from a shuffled deck, so there are no repeats in a game.
+
 ## Statements
 
 [`public/js/statements.js`](public/js/statements.js) has 208 workplace-safe statements, each built to split the room. 169 are originals. The other 39 are the Workmates "Would you rather" icebreakers, rewritten as statements. Each game deals them from a shuffled deck, so there are no repeats until the deck runs out.
@@ -49,6 +71,7 @@ There is no game server. Pickymates is peer-to-peer, so it runs on any static ho
   - `place {round, position}`: draft spots during the lock-in.
   - `submit {round, position, snapshot}`: once, at the buzzer.
   - `skipIntro` and `next {round}` (end the reveal's discussion early): the host only.
+  - Split the room, while writing: `answer {round, text}` (the blank so far) and `done {round, text, done}`. The author can't `place` or `submit` on their own dilemma.
 - **Safety**: the host clamps positions to whole numbers from 0 to 100. It only accepts `data:image/webp|jpeg|png` headshots up to 120 KB.
 - **Headshots** ([`public/js/camera.js`](public/js/camera.js), from Photomates):
   - `getUserMedia` is kept on while you play.
@@ -78,9 +101,9 @@ public/
   index.html        markup only
   404.html          GitHub Pages fallback: turns /pickymates/<room> links into ?room=<room>
   css/              base.css, lobby.css, scale.css, overlays.css (loaded in that order)
-  js/               config.js, statements.js, scoring.js, engine.js, net.js, camera.js, audio.js, client.js
+  js/               config.js, statements.js, scoring.js, dilemmas.js, engine.js, net.js, camera.js, audio.js, client.js
   sound/            the host's voiceovers (intro, reveal lines, winners) and golf-clap.mp3
-test/               node --test suite for the scoring and the engine
+test/               node --test suite for the scoring, the engine and Split the room
 ```
 
 The deploy stamps `?v=__BUILD__` on every CSS and JS link in `index.html` with the commit, so players get fresh files straight after a deploy.
@@ -103,6 +126,7 @@ npm test
 The tests cover:
 
 - **Scoring**: the fence tax, the jackpot (by average and by head count), the majority, the lone wolf and ties.
+- **Split the room**: the templates, the split scoring, the 3-player minimum, writing (secret blanks, ideas for empty ones, done early), voting without the author, the author's points, the host's Next, 3 rounds, and leaving while writing.
 - **The game flow**: the phase timings, placing and submitting, the buzzer grace period, sitting a round out, running totals that never go below 0, leavers, and the intro and skipping it.
 
 **Debug URL options** (the host's URL decides):
@@ -110,6 +134,7 @@ The tests cover:
 | Option | What it does |
 | --- | --- |
 | `?debug&lockin=6` | 6-second lock-in (3–30) |
+| `&write=10` | 10-second writing time in Split the room (5–120) |
 | `&nointro` | Skip the intro |
 | `&min=3` | Require at least that many players to start |
 

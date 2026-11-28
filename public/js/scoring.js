@@ -58,8 +58,36 @@
     return { mean, sides, outcome: 'majority', winningSide, loneWolf, points, taxed };
   }
 
+  // ---------- "Split the room" mode ----------
+  const SPLIT_MAX = 1000; // a perfect split
+
+  /**
+   * Scores a written dilemma: only its author scores, for how evenly the voters split between NO and YES.
+   * Fence votes don't count either way. A perfect split (equal sides, or one apart with an odd number of voters)
+   * is worth 1000; a unanimous room is worth 0; in between, by how close it came. One lone voter is worth 500.
+   * @param {Object<string, number>} positions voter id -> 0-100 (the author isn't in it)
+   * @returns {{ mean: number|null, sides: {no: string[], fence: string[], yes: string[]}, outcome: 'perfect'|'split'|'unanimous'|'fence'|'empty', points: number }}
+   */
+  function scoreSplit(positions) {
+    const ids = Object.keys(positions);
+    const sides = { no: [], fence: [], yes: [] };
+    ids.forEach((id) => sides[sideOf(positions[id])].push(id));
+    if (!ids.length) return { mean: null, sides, outcome: 'empty', points: 0 };
+    const mean = ids.reduce((sum, id) => sum + positions[id], 0) / ids.length;
+    const nNo = sides.no.length;
+    const nYes = sides.yes.length;
+    const voters = nNo + nYes;
+    if (!voters) return { mean, sides, outcome: 'fence', points: 0 };
+    if (voters === 1) return { mean, sides, outcome: 'split', points: SPLIT_MAX / 2 };
+    const diff = Math.abs(nNo - nYes);
+    const best = voters % 2; // the closest split possible
+    const points = Math.round(SPLIT_MAX * (1 - (diff - best) / (voters - best)));
+    const outcome = diff <= best ? 'perfect' : !nNo || !nYes ? 'unanimous' : 'split';
+    return { mean, sides, outcome, points };
+  }
+
   return {
-    scoreRound, sideOf, clampPosition, POINTS,
+    scoreRound, scoreSplit, SPLIT_MAX, sideOf, clampPosition, POINTS,
     FENCE_LOW, FENCE_HIGH, JACKPOT_LOW, JACKPOT_HIGH, JACKPOT_MIN_PLAYERS, LONE_WOLF_MAJORITY,
   };
 });
