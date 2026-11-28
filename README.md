@@ -38,7 +38,7 @@ The rules live in one pure, deterministic module, [`public/js/scoring.js`](publi
 
 ## Statements
 
-[`public/js/statements.js`](public/js/statements.js) has 154 workplace-safe statements, each built to split the room. 115 are originals. The other 39 are the Workmates "Would you rather" icebreakers, rewritten as statements. Each game deals them from a shuffled deck, so there are no repeats until the deck runs out.
+[`public/js/statements.js`](public/js/statements.js) has 211 workplace-safe statements, each built to split the room. 172 are originals. The other 39 are the Workmates "Would you rather" icebreakers, rewritten as statements. Each game deals them from a shuffled deck, so there are no repeats until the deck runs out.
 
 ## How it works
 
