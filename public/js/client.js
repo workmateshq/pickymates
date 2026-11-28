@@ -1134,24 +1134,32 @@
   const OUTCOME_VOS = {
     allFence: ['all-on-the-fence-01'],
     loneWolf: ['lone-wolf-01'],
-    jackpot: ['split-01'],
+    jackpot: ['split-01', 'split-02'],
     fence: ['on-the-fence-01'],
     majority: ['majority-01', 'majority-02'],
   };
+  // Which variant: alternates through the game. Counted from the reveals everyone sees, so the room hears the same line.
+  const voCounts = { game: null };
+  function pickVo(kind) {
+    const gid = state.game ? state.game.id : 0;
+    if (voCounts.game !== gid) { Object.keys(voCounts).forEach((k) => { if (k !== 'game') delete voCounts[k]; }); voCounts.game = gid; }
+    const list = OUTCOME_VOS[kind];
+    const n = voCounts[kind] || 0;
+    voCounts[kind] = n + 1;
+    return { kind, name: list[n % list.length] };
+  }
   function outcomeVo(r) {
     if (r.mode === 'split') {
       const c = r.counts || {};
       const kind = r.outcome === 'perfect' ? 'jackpot' : r.outcome === 'fence' ? 'allFence' : c.fence ? 'fence' : r.outcome === 'unanimous' ? 'majority' : null;
       if (!kind) return null;
-      const list = OUTCOME_VOS[kind];
-      return { kind, name: list[(r.round - 1) % list.length] };
+      return pickVo(kind);
     }
     const allFence = r.entries.length > 0 && r.entries.every((e) => e.taxed);
     const kind = allFence ? 'allFence' : r.loneWolf ? 'loneWolf' : r.outcome === 'jackpot' ? 'jackpot'
       : r.entries.some((e) => e.taxed) ? 'fence' : r.outcome === 'majority' ? 'majority' : null;
     if (!kind) return null;
-    const list = OUTCOME_VOS[kind];
-    return { kind, name: list[(r.round - 1) % list.length] }; // by round, so the whole room hears the same line
+    return pickVo(kind);
   }
   let stopOutcomeVo = null;
   function playOutcomeVo(name) {
