@@ -49,6 +49,10 @@ html::after {
     repeating-linear-gradient(90deg, transparent 0 54px, #000 54px 58px, #6a6a6a 58px 62px, #3a3a3a 62px 72px, #000 72px 76px, transparent 76px 116px);
   opacity: 0.85;
 }
+/* In a game the round's heading row is the crossbar (scale.css), so the background one goes. */
+html:has(body.in-game)::after {
+  background: repeating-linear-gradient(90deg, transparent 0 54px, #000 54px 58px, #6a6a6a 58px 62px, #3a3a3a 62px 72px, #000 72px 76px, transparent 76px 116px);
+}
 body::after {
   content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
