@@ -44,12 +44,15 @@ test('dilemmas: plenty of templates, each with one blank and some ideas', () => 
 test('split scoring: only the author scores, for how evenly the room splits', () => {
   assert.equal(Scoring.scoreSplit({ a: 10, b: 90 }).points, 1000);
   assert.equal(Scoring.scoreSplit({ a: 10, b: 90 }).outcome, 'perfect');
-  assert.equal(Scoring.scoreSplit({ a: 10, b: 20, c: 90 }).points, 1000, 'odd voters: one apart is perfect');
-  assert.equal(Scoring.scoreSplit({ a: 10, b: 20, c: 30, d: 90 }).points, 500);
+  assert.equal(Scoring.scoreSplit({ a: 10, b: 20, c: 90 }).outcome, 'split', '2 v 1 is close, not perfect');
+  assert.equal(Scoring.scoreSplit({ a: 10, b: 20, c: 90 }).points, 670);
+  assert.equal(Scoring.scoreSplit({ a: 10, b: 20, c: 30, d: 90 }).points, 500, '3 v 1');
+  assert.equal(Scoring.scoreSplit({ a: 10, b: 20, c: 30, d: 90, e: 80 }).points, 800, '3 v 2');
+  assert.equal(Scoring.scoreSplit({ a: 10, b: 90, c: 50 }).outcome, 'perfect', '1 v 1 plus a fence sitter');
   assert.equal(Scoring.scoreSplit({ a: 10, b: 20, c: 30 }).outcome, 'unanimous');
   assert.equal(Scoring.scoreSplit({ a: 10, b: 20, c: 30 }).points, 0);
   assert.equal(Scoring.scoreSplit({ a: 50, b: 49 }).outcome, 'fence', 'fence votes do not count');
-  assert.equal(Scoring.scoreSplit({ a: 50, b: 10 }).points, 500, 'one voter off the fence');
+  assert.equal(Scoring.scoreSplit({ a: 50, b: 10 }).outcome, 'unanimous', 'one voter off the fence is one-sided');
   assert.equal(Scoring.scoreSplit({}).outcome, 'empty');
 });
 
@@ -93,8 +96,8 @@ test('split: write, then each dilemma voted on by everyone but its author; the a
     assert.equal(ctx.room.phase, 'lockin');
     assert.equal(ctx.room.input(author, { type: 'place', position: 90 }), false, 'the author cannot vote');
     const voters = p.voters;
-    // Split the voters 2-1 (3 voters: one apart is a perfect split).
-    voters.forEach((id, k) => ctx.room.input(id, { type: 'submit', position: k === 0 ? 10 : 90, snapshot: null }));
+    // 1 no, 1 yes and one on the fence: a perfect split.
+    voters.forEach((id, k) => ctx.room.input(id, { type: 'submit', position: [10, 90, 50][k], snapshot: null }));
     const before = ctx.room.totals.get(author).total;
     ctx.advance(LOCKIN_MS);
     assert.equal(ctx.room.phase, 'reveal');

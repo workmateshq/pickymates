@@ -51,10 +51,10 @@ Inspired by Jackbox's *Split the Room*. 3 rounds:
 
 **Scoring**: only the author scores, for how evenly the room splits ([`scoring.js`](public/js/scoring.js) `scoreSplit`):
 
-- A perfect split (equal sides, or one apart with an odd number of voters) is worth **1000**.
-- A unanimous room is worth **0**.
-- In between, it scales with how close it came: 3 against 1 is worth 500.
-- Fence votes (48–52) don't count either way. A single voter off the fence is worth 500.
+- A perfect split (exactly equal sides) is worth **1000**.
+- A one-sided room is worth **0**.
+- In between, it scales with how close it came (the smaller side's share of a perfect split): 2 against 1 is worth 670, 3 against 1 is 500, 3 against 2 is 800.
+- Fence votes (48–52) don't count either way.
 
 [`public/js/dilemmas.js`](public/js/dilemmas.js) has 112 dilemma templates, each with 3 ideas: deals, workplace dilemmas and life's big hypotheticals. They're dealt from a shuffled deck, so there are no repeats in a game.
 

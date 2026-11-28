@@ -63,8 +63,9 @@
 
   /**
    * Scores a written dilemma: only its author scores, for how evenly the voters split between NO and YES.
-   * Fence votes don't count either way. A perfect split (equal sides, or one apart with an odd number of voters)
-   * is worth 1000; a unanimous room is worth 0; in between, by how close it came. One lone voter is worth 500.
+   * Fence votes don't count either way. A perfect split (exactly equal sides) is worth 1000; a one-sided room is
+   * worth 0; in between, by how close it came: the smaller side's share of a perfect split (2 v 1 = 670,
+   * 3 v 1 = 500, 3 v 2 = 800), rounded to 10.
    * @param {Object<string, number>} positions voter id -> 0-100 (the author isn't in it)
    * @returns {{ mean: number|null, sides: {no: string[], fence: string[], yes: string[]}, outcome: 'perfect'|'split'|'unanimous'|'fence'|'empty', points: number }}
    */
@@ -78,12 +79,11 @@
     const nYes = sides.yes.length;
     const voters = nNo + nYes;
     if (!voters) return { mean, sides, outcome: 'fence', points: 0 };
-    if (voters === 1) return { mean, sides, outcome: 'split', points: SPLIT_MAX / 2 };
-    const diff = Math.abs(nNo - nYes);
-    const best = voters % 2; // the closest split possible
-    const points = Math.round(SPLIT_MAX * (1 - (diff - best) / (voters - best)));
-    const outcome = diff <= best ? 'perfect' : !nNo || !nYes ? 'unanimous' : 'split';
-    return { mean, sides, outcome, points };
+    if (nNo === nYes) return { mean, sides, outcome: 'perfect', points: SPLIT_MAX };
+    const small = Math.min(nNo, nYes);
+    if (!small) return { mean, sides, outcome: 'unanimous', points: 0 };
+    const points = Math.round((SPLIT_MAX * (2 * small)) / voters / 10) * 10;
+    return { mean, sides, outcome: 'split', points };
   }
 
   return {
