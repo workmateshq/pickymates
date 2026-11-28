@@ -40,6 +40,11 @@
 
 /* The scale: a lane for faces over the track */
 .scale { --pad: 46px; width: 100%; padding: 0 var(--pad); position: relative; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* The bar runs exactly from one cell bar to another: the background bars are 116px apart with one on the middle of the
+   screen, so the scale is a whole number of bar pairs (232px) wide and each end lands on a bar's centre. */
+@supports (width: round(down, 100px, 10px)) {
+  .scale { padding-inline: calc((100% - round(down, 100% - 2 * var(--edge, 24px), 232px)) / 2); }
+}
 .scale.live { cursor: pointer; }
 .lane { position: relative; height: var(--lane-h, 240px); margin-top: 34px; }
 .faces { --size: 68px; --step: 80px; position: absolute; inset: 0; }
@@ -166,7 +171,7 @@
 @keyframes flash { 0% { opacity: 0.85; } 100% { opacity: 0; } }
 
 @media (max-width: 640px) {
-  .scale { --pad: 30px; }
+  .scale { --pad: 30px; --edge: 16px; }
   .lane { --lane-h: 200px; }
   .faces { --size: 52px; --step: 62px; }
   .token.mine { --size: 66px; }
