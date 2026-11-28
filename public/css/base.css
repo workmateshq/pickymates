@@ -1,26 +1,25 @@
-/* Pickymates: base styles. A bright arcade look: deep violet, chunky shadows, hot pink HARD NO, mint HARD YES
-   and a gold fence. */
+/* Pickymates: base styles. A cartoon dungeon: black and white, chunky ink outlines, a stone-brick wall with cell
+   bars at the edges. Red HARD NO, green HARD YES and caution-tape yellow for the fence are the only colours. */
 html { zoom: 0.9; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
-  --bg: #1c1247;
-  --panel: rgba(44, 31, 104, 0.9);
-  --panel-2: rgba(255, 255, 255, 0.06);
+  --bg: #161616;
+  --panel: rgba(24, 24, 24, 0.94);
+  --panel-2: rgba(255, 255, 255, 0.05);
   --line: rgba(255, 255, 255, 0.12);
-  --line-2: rgba(255, 255, 255, 0.24);
-  --text: #fbf7ff;
-  --muted: #b9afe0;
-  --ink: #120b33; /* outlines and text on bright colours */
-  --paper: #fffdf8;
-  --red: #ff4f7b; /* HARD NO, and the main buttons */
-  --red-dark: #d62f5b;
-  --green: #2ee59d; /* HARD YES */
-  --gold: #ffd23f; /* the fence, highlights */
-  --cyan: #41d3ff;
+  --line-2: rgba(255, 255, 255, 0.26);
+  --text: #f2efe8;
+  --muted: #a8a39a;
+  --ink: #0a0a0a; /* outlines and text on bright colours */
+  --paper: #f2efe8;
+  --red: #e5484d; /* HARD NO */
+  --red-dark: #b8363a;
+  --green: #46c97f; /* HARD YES */
+  --gold: #f2c230; /* caution tape: the fence, highlights */
   --ui: 'Archivo', 'Helvetica Neue', system-ui, sans-serif;
   --display: 'Bungee', 'Archivo Black', Impact, sans-serif;
   --radius: 20px;
-  --shadow: 0 6px 0 rgba(10, 5, 36, 0.55), 0 24px 50px rgba(0, 0, 0, 0.35);
+  --shadow: 0 8px 0 #000, 0 24px 50px rgba(0, 0, 0, 0.5);
   --ease: cubic-bezier(.2, .8, .2, 1);
   --spring: cubic-bezier(.34, 1.56, .64, 1);
 }
@@ -37,18 +36,26 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ---------- The background: a soft dotted arcade floor ---------- */
+/* ---------- The background: a dungeon wall, a lamp overhead and cell bars at the sides ---------- */
 body::before {
   content: ''; position: fixed; inset: 0; z-index: -2; pointer-events: none;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1.5px, transparent 1.6px);
-  background-size: 26px 26px;
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='80' viewBox='0 0 160 80'><rect x='4' y='4' width='72' height='32' rx='7' fill='%232d2d2d' stroke='%230b0b0b' stroke-width='3'/><path d='M12 12h25' stroke='%233b3b3b' stroke-width='3' stroke-linecap='round'/><rect x='84' y='4' width='72' height='32' rx='7' fill='%23323232' stroke='%230b0b0b' stroke-width='3'/><path d='M92 12h25' stroke='%233b3b3b' stroke-width='3' stroke-linecap='round'/><rect x='-36' y='44' width='72' height='32' rx='7' fill='%232a2a2a' stroke='%230b0b0b' stroke-width='3'/><path d='M-28 52h25' stroke='%233b3b3b' stroke-width='3' stroke-linecap='round'/><rect x='44' y='44' width='72' height='32' rx='7' fill='%232a2a2a' stroke='%230b0b0b' stroke-width='3'/><path d='M52 52h25' stroke='%233b3b3b' stroke-width='3' stroke-linecap='round'/><rect x='124' y='44' width='72' height='32' rx='7' fill='%232a2a2a' stroke='%230b0b0b' stroke-width='3'/><path d='M132 52h25' stroke='%233b3b3b' stroke-width='3' stroke-linecap='round'/></svg>");
+  background-size: 160px 80px;
 }
+html::after {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(180deg, #000 0 4px, #6a6a6a 4px 8px, #3a3a3a 8px 20px, #000 20px 24px) 0 9% / 100% 24px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 54px, #000 54px 58px, #6a6a6a 58px 62px, #3a3a3a 62px 72px, #000 72px 76px, transparent 76px 116px);
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 9%, transparent 17%, transparent 83%, #000 91%, #000 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 9%, transparent 17%, transparent 83%, #000 91%, #000 100%);
+}
+@media (max-width: 760px) { html::after { display: none; } }
 body::after {
   content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(ellipse at 15% 0%, rgba(255, 79, 123, 0.22) 0, transparent 50%),
-    radial-gradient(ellipse at 85% 100%, rgba(46, 229, 157, 0.18) 0, transparent 50%),
-    radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(5, 2, 20, 0.55) 100%);
+    radial-gradient(ellipse 70% 55% at 50% 0%, rgba(255, 250, 235, 0.13) 0, transparent 70%),
+    radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(0, 0, 0, 0.72) 100%);
 }
 body.in-game { padding-top: 12px; }
 body.in-game header { display: none; }
@@ -61,21 +68,21 @@ header { text-align: center; margin-bottom: 22px; display: flex; flex-direction:
 
 /* ---------- Panels and buttons ---------- */
 .card {
-  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  background: var(--panel); border: 3px solid #000; border-radius: var(--radius); box-shadow: var(--shadow), inset 0 0 0 1px var(--line);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   padding: 24px; width: 100%; max-width: 580px; text-align: center; color: var(--text);
 }
 .btn {
-  --c: var(--red); --fg: #fff;
+  --c: var(--paper); --fg: var(--ink);
   border: 3px solid var(--ink) !important;
   display: block; width: 100%; margin: 14px 0 0; padding: 14px 18px;
   font-family: var(--ui); font-weight: 800; font-size: 17px; letter-spacing: -0.005em; line-height: 1.15;
   color: var(--fg); background: var(--c); border: 0; border-radius: 12px; cursor: pointer;
-  box-shadow: 0 5px 0 var(--ink);
+  box-shadow: 0 5px 0 #000;
   transition: transform 0.15s var(--ease), filter 0.15s, box-shadow 0.15s, background 0.15s;
 }
 .btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
-.btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+.btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #000; }
 .btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .btn.yellow { --c: var(--gold); --fg: var(--ink); }
 .btn.ghost { --c: transparent; --fg: var(--text); border-color: var(--line-2) !important; box-shadow: none; font-weight: 700; font-size: 15px; }

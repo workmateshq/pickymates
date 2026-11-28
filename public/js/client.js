@@ -1090,7 +1090,7 @@
   function confetti(emoji) {
     const box = $('confetti');
     if (reduceMotion()) return;
-    const colours = ['#ff4f7b', '#ffd23f', '#fffdf8', '#2ee59d', '#41d3ff'];
+    const colours = ['#f2efe8', '#f2c230', '#9a958c', '#e5484d', '#46c97f'];
     for (let i = 0; i < (emoji ? 60 : 140); i++) {
       const c = document.createElement('div');
       c.className = emoji ? 'confetto emoji' : 'confetto';
