@@ -89,7 +89,7 @@
 }
 .token .face {
   position: relative; width: var(--size); height: var(--size); border-radius: 50%; overflow: hidden;
-  background: color-mix(in srgb, var(--pc) 45%, #fff); border: 4px solid var(--pc); box-shadow: 0 4px 0 var(--ink);
+  background: var(--mugshot), color-mix(in srgb, var(--pc) 55%, #e8e4dc); border: 4px solid var(--pc); box-shadow: 0 4px 0 var(--ink);
 }
 .token .face img, .token .face canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .token .face .av { box-shadow: none; border-radius: 0; }
@@ -112,8 +112,9 @@
 /* Your face while you pick: bigger, and it follows your finger */
 .token.mine { --size: 84px; transition: left 0.12s var(--ease); cursor: grab; }
 .token.mine.dragging { transition: none; cursor: grabbing; }
-.token.mine.ghost { opacity: 0.45; }
-.token.mine.ghost .face { border-style: dashed; }
+/* Not placed yet: solid, bobbing gently over the middle to say "move me" */
+.token.mine.ghost { animation: ghost-bob 1.6s ease-in-out infinite; }
+@keyframes ghost-bob { 50% { transform: translateY(-8px); } }
 .token.mine .face { box-shadow: 0 5px 0 var(--ink), 0 0 0 6px rgba(255, 255, 255, 0.14); }
 .token.mine.snapped .face { animation: snapped 0.5s var(--ease); }
 @keyframes snapped { 30% { transform: scale(1.12); box-shadow: 0 0 0 10px #fff; } }
@@ -184,7 +185,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .statement.pop, .token.drop, .token .pts, .banner, .token.mine.snapped .face, .clock.panic { animation: none !important; opacity: 1; }
+  .token.mine.ghost, .statement.pop, .token.drop, .token .pts, .banner, .token.mine.snapped .face, .clock.panic { animation: none !important; opacity: 1; }
   .avg-mark, .token.mine { transition: none; }
   .flash.go { animation: none; }
 }

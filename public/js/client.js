@@ -684,7 +684,7 @@
   function renderPicking(p) {
     const playing = amPlaying(p);
     let mine = $('faces').querySelector('.token.mine');
-    if (playing && p.phase !== 'prompt' && !mine) {
+    if (playing && (p.phase === 'lockin' || p.phase === 'snap') && state.phase === p && !mine) {
       mine = document.createElement('div');
       mine.className = 'token mine ghost';
       const m = me() || {};
@@ -850,6 +850,8 @@
       }
     } else if (mine) mine.hidden = true;
     net.emit('input', { type: 'submit', round: round.num, position: round.pos, snapshot });
+    // On the host the submit can finish the round there and then (the reveal is already on screen): stop here.
+    if (state.phase !== p) return;
     renderPicking(p);
     updateScale();
     announce(round.pos === null ? 'Time\'s up. You sat this round out.' : `Locked in at ${round.pos}.`);

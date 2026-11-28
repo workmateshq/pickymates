@@ -45,7 +45,7 @@
 .spot-kicker { font-family: var(--display); font-size: clamp(36px, 7vw, 64px); color: var(--gold); line-height: 1; text-shadow: 0 5px 0 var(--ink); transform: rotate(-4deg); }
 .spot-face {
   width: min(300px, 62vw); aspect-ratio: 1; border-radius: 50%; overflow: hidden; border: 8px solid var(--pc, var(--gold));
-  background: color-mix(in srgb, var(--pc, var(--gold)) 45%, #fff); box-shadow: 0 10px 0 var(--ink), 0 0 80px rgba(255, 252, 240, 0.5);
+  background: var(--mugshot), color-mix(in srgb, var(--pc, var(--gold)) 55%, #e8e4dc); box-shadow: 0 10px 0 var(--ink), 0 0 80px rgba(255, 252, 240, 0.5);
 }
 .spot-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .spot-name { font-weight: 900; font-size: clamp(26px, 4vw, 38px); letter-spacing: -0.02em; }

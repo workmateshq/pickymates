@@ -22,6 +22,12 @@ html { zoom: 0.9; }
   --shadow: 0 8px 0 #000, 0 24px 50px rgba(0, 0, 0, 0.5);
   --ease: cubic-bezier(.2, .8, .2, 1);
   --spring: cubic-bezier(.34, 1.56, .64, 1);
+  /* A mugshot backdrop behind a cut-out headshot: the player's colour with height-chart lines (a bold line every
+     10%, a faint one between), lighter towards the top like a lit wall. Scales with the disc. */
+  --mugshot:
+    repeating-linear-gradient(180deg, transparent 0 8.5%, rgba(10, 10, 10, 0.38) 8.5% 10%),
+    repeating-linear-gradient(180deg, transparent 0 4%, rgba(10, 10, 10, 0.14) 4% 5%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 70%);
 }
 body {
   color: var(--text);
