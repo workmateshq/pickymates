@@ -127,6 +127,29 @@
         }
       });
     },
+    // Nobody picked a side: a slow, sad trombone "wah wah wah waaah".
+    loser() {
+      const t = ac.currentTime;
+      [[311, 294], [294, 277], [277, 262], [262, 196]].forEach(([a, b], i) => {
+        const at = t + i * 0.5;
+        const long = i === 3;
+        const o = tone(at, 'sawtooth', a, b, long ? 1.3 : 0.42, 0.1, 0.04);
+        const f = ac.createBiquadFilter();
+        f.type = 'lowpass';
+        f.frequency.value = 1400;
+        o.disconnect();
+        o.connect(f).connect(env(at, 0.1, 0.04, long ? 1.3 : 0.42));
+        if (long) {
+          const lfo = ac.createOscillator();
+          const depth = ac.createGain();
+          lfo.frequency.value = 5.5;
+          depth.gain.value = 7;
+          lfo.connect(depth).connect(o.frequency);
+          lfo.start(at + 0.25);
+          lfo.stop(at + 1.4);
+        }
+      });
+    },
     // Dead-Centre Tax: a low comedic bonk.
     bonk() {
       const t = ac.currentTime;

@@ -13,6 +13,13 @@
 .slot .slot-num { font-size: 11px; font-weight: 800; color: var(--muted); letter-spacing: 0.04em; }
 .slot .avatar { display: grid; place-items: center; height: 46px; }
 .slot .avatar .av { width: 40px; height: 40px; }
+/* Your live camera in your own tile, on a mugshot backdrop in your colour */
+.slot .avatar { position: relative; }
+.slot .avatar canvas.slot-cam {
+  width: 40px; height: 40px; border-radius: 50%; display: block;
+  background: var(--mugshot), color-mix(in srgb, var(--pc) 55%, #e8e4dc); box-shadow: 0 0 0 2px var(--pc);
+}
+.slot .avatar.live .av { display: none; }
 .slot .slot-name { font-weight: 800; font-size: 14px; line-height: 1.15; text-align: center; padding: 0 4px; overflow-wrap: anywhere; }
 .slot .slot-tag { font-size: 11px; color: var(--gold); font-weight: 800; min-height: 14px; }
 @keyframes slot-in { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }

@@ -154,10 +154,35 @@
     if (e.detail) e.currentTarget.blur();
   });
   // The lobby preview runs while the lobby is on screen.
+  // The lobby preview runs while the lobby is on screen: in the mugshot box and in your own player tile.
   (function previewLoop() {
     requestAnimationFrame(previewLoop);
-    if ($('room-view').style.display === 'block' && $('lobby-card').style.display !== 'none') Camera.drawPreview($('lobby-cam'));
+    if ($('room-view').style.display !== 'block' || $('lobby-card').style.display === 'none') return;
+    Camera.drawPreview($('lobby-cam'));
+    const slot = document.querySelector('#slots .slot.you .avatar');
+    if (!slot) return;
+    let cam = slot.querySelector('canvas.slot-cam');
+    if (Camera.on && !cam) {
+      cam = document.createElement('canvas');
+      cam.className = 'slot-cam';
+      cam.width = cam.height = 96;
+      cam.setAttribute('aria-hidden', 'true');
+      slot.append(cam);
+    } else if (!Camera.on && cam) {
+      cam.remove();
+      cam = null;
+    }
+    slot.classList.toggle('live', !!cam);
+    if (cam) Camera.drawPreview(cam);
   })();
+  // If this site already has camera permission, start it straight away in the lobby (no button press needed).
+  let camAutoTried = false;
+  function autoStartCamera() {
+    if (camAutoTried || !camWanted || Camera.on) return;
+    camAutoTried = true;
+    if (!navigator.permissions || !navigator.permissions.query) return;
+    navigator.permissions.query({ name: 'camera' }).then((r) => { if (r.state === 'granted') startCamera(); }).catch(() => {});
+  }
 
   // ---------- Avatars ----------
   // DiceBear's "Initial Face" (CC0, https://www.dicebear.com/styles/initial-face/), seeded by name so everyone
@@ -220,6 +245,7 @@
     $('setup-view').style.display = 'none';
     $('room-view').style.display = 'block';
     $('room-code-txt').textContent = payload.roomCode;
+    autoStartCamera();
     Audio.preload([...Object.values(OUTCOME_VOS).flat(), ...Array.from({ length: Engine.WINNER_VOS }, (_, i) => `winner-0${i + 1}`), 'tie-01']);
     renderCam();
     $('lobby-card').classList.toggle('link-room', state.linkRoom);
@@ -1174,7 +1200,8 @@
       b.hidden = false;
       if (k) replay(b, 'banner');
       const big = r.outcome === 'jackpot' || r.outcome === 'perfect';
-      if (sounds) play(big ? 'jackpot' : r.outcome === 'majority' || r.outcome === 'split' ? 'majority' : 'bonk');
+      // Nobody picked a side (solo too): the sad trombone.
+      if (sounds) play(big ? 'jackpot' : r.outcome === 'majority' || r.outcome === 'split' ? 'majority' : r.outcome === 'empty' ? 'loser' : 'bonk');
       const mine = r.mode === 'split' ? null : r.entries.find((e) => e.id === state.playerId);
       announce(`${out.title} ${out.sub}${r.mean !== null ? ` Room average ${Math.round(r.mean)}.` : ''}${mine ? ` You placed at ${mine.position} and ${mine.change >= 0 ? 'gained' : 'lost'} ${Math.abs(mine.change)}.` : ''}`);
       if (sounds && big) confetti();
@@ -1187,7 +1214,7 @@
         t.insertAdjacentHTML('beforeend', `<span class="pts ${badge.cls}">${badge.text}</span>`);
         if (r.loneWolf === e.id) t.classList.add('wolf');
       });
-      if (sounds) {
+      if (sounds && entries.length) {
         play('points');
         if (entries.some((e) => e.taxed) && r.outcome !== 'none') later(k * 250, () => play('bonk'));
       }
