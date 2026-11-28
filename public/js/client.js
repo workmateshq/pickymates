@@ -762,7 +762,15 @@
     const phaseChanged = $('stage').dataset.phase !== `${round.key}:${p.phase}`;
     $('stage').dataset.phase = `${round.key}:${p.phase}`;
     $('stage-phase').textContent = PHASE_LABEL[p.phase] || '';
-    $('stage').classList.toggle('compact', p.phase === 'reveal' || p.phase === 'leaderboard');
+    // The card shrinks at the reveal. Its text keeps the same line breaks: its width is locked in em first,
+    // so it shrinks with the font.
+    const compact = p.phase === 'reveal' || p.phase === 'leaderboard';
+    const text = $('statement-text');
+    if (compact && !$('stage').classList.contains('compact')) {
+      const fs = parseFloat(getComputedStyle(text).fontSize) || 1;
+      text.style.width = `${(text.offsetWidth / fs).toFixed(3)}em`;
+    } else if (!compact) text.style.width = '';
+    $('stage').classList.toggle('compact', compact);
     const picking = p.phase === 'prompt' || p.phase === 'lockin' || p.phase === 'snap';
     if (p.phase === 'write') {
       renderWrite(p);
@@ -881,6 +889,8 @@
     clearTimeout(answerTimer);
     round.done = !round.done;
     net.emit('input', { type: 'done', round: p.round, text: round.written, done: round.done });
+    // On the host, the last Done starts the dilemmas there and then: don't redraw the writing screen over them.
+    if (state.phase !== p) return;
     renderWrite({ ...p, write: { ...p.write, done: round.done ? [...p.write.done, state.playerId] : p.write.done.filter((id) => id !== state.playerId) } });
     if (!round.done) $('write-input').focus();
   });
@@ -1204,7 +1214,6 @@
       if (sounds) play(big ? 'jackpot' : r.outcome === 'majority' || r.outcome === 'split' ? 'majority' : r.outcome === 'empty' ? 'loser' : 'bonk');
       const mine = r.mode === 'split' ? null : r.entries.find((e) => e.id === state.playerId);
       announce(`${out.title} ${out.sub}${r.mean !== null ? ` Room average ${Math.round(r.mean)}.` : ''}${mine ? ` You placed at ${mine.position} and ${mine.change >= 0 ? 'gained' : 'lost'} ${Math.abs(mine.change)}.` : ''}`);
-      if (sounds && big) confetti();
     });
     // Points over each face (in Split the room only the author scores, in the banner)
     if (r.mode !== 'split') later(landed + k * 1800, () => {

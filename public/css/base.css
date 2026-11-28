@@ -150,7 +150,7 @@ body.in-game .credits { display: none; }
 .icon-btn.off { color: var(--muted); }
 .icon-btn.off .off-slash { display: inline; }
 .icon-btn.off .on-waves { display: none; }
-.hud-centre { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.hud-centre { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
 .chip-p {
   display: flex; align-items: center; gap: 7px; padding: 4px 12px 4px 4px; border-radius: 999px;
   background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; font-weight: 700; white-space: nowrap;
@@ -158,6 +158,8 @@ body.in-game .credits { display: none; }
 .chip-p .chip-av { width: 26px; height: 26px; }
 .chip-p .score { font-weight: 900; color: var(--gold); font-variant-numeric: tabular-nums; }
 .chip-p .dot { font-size: 14px; padding-left: 4px; }
+/* The crowd pill has no avatar: the same height as the others */
+.chip-p.crowd { min-height: 34px; padding-left: 10px; margin: 0; font-size: 13px; color: var(--muted); }
 .hud-centre.many { gap: 5px; }
 .hud-centre.many .chip-p .name { max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
 

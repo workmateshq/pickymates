@@ -36,7 +36,8 @@
 .statement p { transition: font-size 0.6s var(--ease), margin 0.6s var(--ease); }
 .stage { transition: gap 0.6s var(--ease); }
 .stage.compact { gap: 8px; }
-.stage.compact .statement { padding: 12px 22px; }
+/* At the reveal the card hugs its text, which keeps its line breaks (client.js locks its width in em) */
+.stage.compact .statement { padding: 12px 22px; width: auto; max-width: 100%; }
 .stage.compact .statement p { font-size: clamp(20px, 2.8vw, 30px); }
 .stage.compact .stage-help:empty, .stage.compact .placed:empty { display: none; }
 /* Split the room: whose dilemma, the filled-in blank, and the question */
@@ -50,7 +51,12 @@
 /* Writing */
 .write-box { width: min(720px, 100%); display: flex; flex-direction: column; gap: 10px; }
 .write-box[hidden] { display: none; }
-.write-box input { font-size: 20px; text-align: left; margin: 0; }
+.write-box input {
+  font-size: 20px; font-weight: 800; text-align: left; margin: 0; padding: 14px 16px;
+  color: var(--ink); background: var(--paper); border: 4px solid var(--ink); border-radius: 14px; box-shadow: 0 5px 0 #000;
+}
+.write-box input::placeholder { color: #8f8a80; }
+.write-box input:focus { border-color: var(--ink); box-shadow: 0 5px 0 #000, 0 0 0 4px var(--gold); }
 .write-box input:disabled { opacity: 0.6; }
 .write-actions { display: flex; justify-content: space-between; gap: 10px; }
 .write-actions .btn.small { padding: 11px 18px; font-size: 15px; }
