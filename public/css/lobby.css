@@ -15,6 +15,10 @@
 .slot .avatar .av { width: 40px; height: 40px; }
 /* Your live camera in your own tile, on a mugshot backdrop in your colour */
 .slot .avatar { position: relative; }
+/* Your own tile: click it to change your name or camera */
+#lobby-card .slot.editable { cursor: pointer; }
+#lobby-card .slot.editable:hover { filter: brightness(1.15); }
+#lobby-card .slot.editable .slot-tag::after { content: ' · Edit'; color: var(--muted); }
 .slot .avatar canvas.slot-cam {
   width: 40px; height: 40px; border-radius: 50%; display: block;
   background: var(--mugshot), color-mix(in srgb, var(--pc) 55%, #e8e4dc); box-shadow: 0 0 0 2px var(--pc);

@@ -119,8 +119,10 @@
     const shown = s === 'off' && !camWanted ? 'Camera off: you play as your avatar.' : CAM_TEXT[s] || '';
     $('cam-status').textContent = shown;
     $('cam-face').classList.toggle('live', Camera.on);
-    $('cam-btn').hidden = Camera.on || s === 'starting';
-    $('cam-btn').textContent = s === 'blocked' || s === 'none' ? 'Try again' : 'Turn camera on';
+    $('cam-btn').hidden = s === 'starting';
+    $('cam-btn').textContent = Camera.on ? 'Turn camera off' : s === 'blocked' || s === 'none' ? 'Try again' : 'Turn camera on';
+    $('cam-btn').classList.toggle('ghost', Camera.on);
+    $('cam-btn').classList.toggle('yellow', !Camera.on);
     const m = me();
     $('cam-face').style.setProperty('--pc', m ? m.color : '');
     const name = (m && m.name) || savedName() || 'Player';
@@ -147,7 +149,7 @@
     Camera.stop();
     renderCam();
   }
-  $('cam-btn').addEventListener('click', startCamera);
+  $('cam-btn').addEventListener('click', () => (Camera.on ? stopCamera() : startCamera()));
   $('cam-toggle').addEventListener('click', (e) => {
     if (Camera.on) stopCamera();
     else startCamera();
@@ -228,6 +230,9 @@
         slot.dataset.key = key;
         slot.classList.toggle('filled', !!p);
         slot.classList.toggle('you', !!isYou);
+        slot.classList.toggle('editable', !!isYou && p !== PREVIEW);
+        if (isYou && p !== PREVIEW) slot.title = 'Change your name or camera';
+        else slot.removeAttribute('title');
         slot.style.setProperty('--pc', p ? p.color : '#ccc');
         slot.querySelector('.avatar').innerHTML = p ? avatarImg(p === PREVIEW ? savedName() || p.name : p.name) : '<span class="av av-empty"></span>';
         slot.querySelector('.slot-name').textContent = p ? p.name : 'Open seat';
@@ -335,9 +340,11 @@
   }
   net.setName(savedName());
   let afterName = null;
-  function withName(then) {
+  function withName(then, editing = false) {
     afterName = then;
-    $('name-modal-input').value = savedName();
+    $('name-kicker').textContent = editing ? 'Edit your mugshot' : 'Welcome to Pickymates';
+    $('name-submit').textContent = editing ? 'Save' : "Let's go";
+    $('name-modal-input').value = editing && me() ? me().name : savedName();
     $('name-overlay').classList.add('show');
     renderCam();
     autoStartCamera();
@@ -358,6 +365,15 @@
     const then = afterName;
     afterName = null;
     if (then) then();
+  });
+
+  // Your own tile in the lobby: change your name or camera.
+  $('slots').addEventListener('click', (e) => {
+    const slot = e.target.closest('.slot.editable');
+    if (!slot || !state.playerId) return;
+    withName(() => {
+      if (me() && me().name !== savedName()) net.emit('input', { type: 'rename', name: savedName() });
+    }, true);
   });
 
   $('create-btn').addEventListener('click', () => withName(() => {

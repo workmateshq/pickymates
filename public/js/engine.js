@@ -137,8 +137,8 @@
     }
 
     // Everyone picks their own name; a clash gets a number ("Zak 2"), and no name becomes "Player".
-    pickName(preferredName) {
-      const used = new Set([...this.members.values()].map((m) => m.name.toLowerCase()));
+    pickName(preferredName, exceptId = null) {
+      const used = new Set([...this.members.values()].filter((m) => m.id !== exceptId).map((m) => m.name.toLowerCase()));
       const base = sanitizeName(preferredName) || 'Player';
       if (!used.has(base.toLowerCase())) return base;
       for (let n = 2; ; n++) {
@@ -253,6 +253,7 @@
      *     (or not after all).
      */
     input(id, msg) {
+      if (msg && msg.type === 'rename') return this.rename(id, msg.name);
       if (!msg || typeof msg !== 'object' || !this.started) return false;
       if (msg.type === 'skipIntro') return this.skipIntro(id);
       if (msg.type === 'next') return this.next(id, msg);
@@ -265,6 +266,18 @@
 
     // Continue at the end of a reveal: the host moves on straight away; other players are marked ready, and it
     // moves on once every player is.
+    // Anyone can change their name (from their tile in the lobby); a clash gets a number, as when joining.
+    rename(id, name) {
+      const m = this.members.get(id);
+      if (!m || !sanitizeName(name)) return false;
+      m.name = this.pickName(name, id);
+      const t = this.totals.get(id);
+      if (t) t.name = m.name;
+      this.broadcastLobby();
+      if (this.started) this.broadcastPhase();
+      return true;
+    }
+
     next(id, msg) {
       if (this.phase !== 'reveal') return false;
       if (msg.round !== undefined && msg.round !== this.round) return false;

@@ -12,7 +12,7 @@ Play it at **https://workmateshq.github.io/pickymates/**, or jump straight into 
 ## How to play: Pick a side
 
 1. **Create a room** and share the link or the 4-letter code. Anyone after the first 8 joins the crowd and watches.
-2. **Turn your camera on** in the lobby (optional). Without it, you play as your avatar.
+2. **Turn your camera on** when you enter your name (optional). Without it, you play as your avatar. Click your own tile in the lobby to change your name or switch the camera on or off.
 3. **Play 5 rounds.** Each round runs through four phases:
 
 | Phase | Time | What happens |
@@ -70,6 +70,7 @@ There is no game server. Pickymates is peer-to-peer, so it runs on any static ho
 - **Players only send inputs**:
   - `place {round, position}`: draft spots during the lock-in.
   - `submit {round, position, snapshot}`: once, at the buzzer.
+  - `rename {name}`: anyone, any time (a clash gets a number).
   - `skipIntro`: the host only. `next {round}`: Continue at a reveal (the host moves on at once; otherwise, once every player has pressed it).
   - Split the room, while writing: `answer {round, text}` (the blank so far) and `done {round, text, done}`. The author can't `place` or `submit` on their own dilemma.
 - **Safety**: the host clamps positions to whole numbers from 0 to 100. It only accepts `data:image/webp|jpeg|png` headshots up to 120 KB.
