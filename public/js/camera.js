@@ -200,6 +200,11 @@
       if (!this.on || !cam.video.videoWidth) return null;
       cam.work.width = cam.work.height = size;
       render(workCtx, size);
+      // Nobody in frame (the cut-out removed everything): play as the avatar instead of a blank circle.
+      const px = workCtx.getImageData(0, 0, size, size).data;
+      let solid = 0;
+      for (let i = 3; i < px.length; i += 16) if (px[i] > 128) solid += 1;
+      if (solid / (px.length / 16) < 0.04) return null;
       for (const q of [0.75, 0.6, 0.45]) {
         const data = cam.work.toDataURL('image/webp', q);
         if (data.startsWith('data:image/webp') && data.length < 100000) return data;

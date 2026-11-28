@@ -638,6 +638,7 @@
     round.submitted = false;
     round.revealKey = null;
     round.lastSec = null;
+    round.discussing = false;
     $('faces').replaceChildren();
     $('lane').style.height = '';
     $('banner').hidden = true;
@@ -842,6 +843,8 @@
           face.classList.remove('cam');
           face.querySelector('canvas').remove();
           face.insertAdjacentHTML('beforeend', `<img src="${snapshot}" alt="">`);
+        } else {
+          mine.querySelector('.face').classList.remove('cam');
         }
         replay(mine, 'snapped');
       }
@@ -865,10 +868,14 @@
       if (p.phase === 'lockin' && secs !== round.lastSec && secs >= 1 && secs <= 5 && left > 0) play('tick', secs);
       round.lastSec = p.phase === 'lockin' ? secs : null;
       if (p.phase === 'lockin' && left <= 0) snapNow();
+    } else if (p.phase === 'reveal' && round.discussing) {
+      clock.textContent = String(secs);
+      clock.classList.remove('panic');
     } else {
       clock.textContent = '';
       clock.classList.remove('panic');
     }
+    $('next-btn').hidden = !(p.phase === 'reveal' && round.discussing && isHost());
     if (p.phase === 'leaderboard' && $('standings-overlay').classList.contains('show')) {
       $('standings-next').textContent = p.round >= p.rounds ? 'Final results coming up...' : `Next round in ${Math.max(1, secs)}...`;
     }
@@ -975,7 +982,9 @@
     if (sounds) entries.forEach((e, i) => later(k * (200 + i * 150 + 450), () => play('plop', i)));
     const landed = k * (200 + entries.length * 150 + 750 + 250);
     const sat = (r.sitOut || []).map((m) => (m.id === state.playerId ? 'You' : m.name));
-    $('stage-help').innerHTML = sat.length ? `Sat out: ${esc(sat.join(', '))}` : '';
+    const satLine = sat.length ? `Sat out: ${esc(sat.join(', '))}` : '';
+    $('stage-help').innerHTML = satLine;
+    round.discussing = false;
     // The room average
     later(landed, () => {
       if (r.mean === null || r.mean === undefined) return;
@@ -1029,7 +1038,18 @@
         later(4600, () => $('spotlight').classList.remove('show'));
       });
     }
+    // Then time to talk it over (after the outcome line, or the lone wolf's moment in the spotlight).
+    later(landed + k * (wolf && sounds ? 6900 : 5200), () => {
+      round.discussing = true;
+      $('stage-help').innerHTML = `<b>Why did you pick that?</b> Talk it out.${satLine ? `<br>${satLine}` : ''}`;
+      announce(isHost() ? 'Discussion time. Press Next when you\'re ready to move on.' : 'Discussion time.');
+      tickClock();
+    });
   }
+  $('next-btn').addEventListener('click', () => {
+    $('next-btn').hidden = true;
+    net.emit('input', { type: 'next', round: round.num });
+  });
 
   // ---------- Leaderboard ----------
   function showStandings(p) {

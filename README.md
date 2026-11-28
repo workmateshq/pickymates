@@ -15,7 +15,7 @@ Play it at **https://workmateshq.github.io/pickymates/**, or jump straight into 
 | **Prompt** | 5 s | The statement appears and the announcer reads it. |
 | **Lock in** | 10 s | Drag or tap the scale (or use the keys) to place your face. Your live camera shows in your token. The last 5 seconds tick down. |
 | **Snap** | buzzer | Your camera takes one headshot, and your final spot is sent with it. No face on the scale by the buzzer means you sit the round out. |
-| **Reveal** | 10 s | Faces drop onto the scale 150 ms apart. Faces within ±4 of each other stack up on pins. The room average slides in, then the outcome banner and the points. |
+| **Reveal** | 20 s | Faces drop onto the scale 150 ms apart. Faces within ±4 of each other stack up on pins. The room average slides in, then the outcome banner and the points. Then it's discussion time ("Why did you pick that?") with a countdown, and the host can press **Next** to move on early. |
 | **Leaderboard** | 5 s | Running totals, then the next round. |
 
 After round 5 comes the podium, with a golf clap and (for a real winner among 2 or more players) a sarcastic winner voiceover from the host.
@@ -48,14 +48,14 @@ There is no game server. Pickymates is peer-to-peer, so it runs on any static ho
 - **Players only send inputs**:
   - `place {round, position}`: draft spots during the lock-in.
   - `submit {round, position, snapshot}`: once, at the buzzer.
-  - `skipIntro`: the host only.
+  - `skipIntro` and `next {round}` (end the reveal's discussion early): the host only.
 - **Safety**: the host clamps positions to whole numbers from 0 to 100. It only accepts `data:image/webp|jpeg|png` headshots up to 120 KB.
 - **Headshots** ([`public/js/camera.js`](public/js/camera.js), from Photomates):
   - `getUserMedia` is kept on while you play.
   - MediaPipe's face detector centres your head. The selfie segmenter cuts you out of the background, so your face sits on your colour.
   - At the buzzer, a 220×220 WebP is captured. Safari gets PNG, falling back to JPEG.
   - The camera never streams. Each round, only that one image is sent, with your answer, and the host passes them all on once, with the reveal.
-  - If the camera is blocked or missing, you play as your avatar.
+  - If the camera is blocked or missing, or nobody's in frame at the buzzer, you play as your avatar.
 - **Connections**: players connect over WebRTC with [PeerJS](https://peerjs.com/) ([`public/js/net.js`](public/js/net.js)). PeerJS's JSON channel caps a message at about 16 KB, so `net.js` splits bigger messages into chunks and reassembles them. For networks that can't connect directly, add a TURN relay in [`public/js/config.js`](public/js/config.js).
 - **Audio** ([`public/js/audio.js`](public/js/audio.js)): every sound effect is synthesised with the Web Audio API.
   - Countdown ticks: an 800 Hz blip, stepping up in pitch for 3-2-1.

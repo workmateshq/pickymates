@@ -20,7 +20,7 @@
   const PROMPT_MS = 5000; // the statement on its own
   const LOCKIN_MS = 10000; // place your face on the scale; the buzzer snaps your headshot
   const SNAP_GRACE_MS = 1500; // after the buzzer: waiting for everyone's position and headshot
-  const REVEAL_MS = 10000; // faces land, the average, the outcome and the points
+  const REVEAL_MS = 20000; // faces land, the average, the outcome and the points, then time to argue about it (the host can move on)
   const LEADERBOARD_MS = 5000; // running totals before the next round
   const WINNER_VOS = 5; // sound/winner-01..05.mp3, one a game in turn (the host picks, so everyone hears the same)
   const INTRO_MS = 32000; // how to play, over the 31 s voiceover (the host can skip it)
@@ -209,6 +209,7 @@
     /**
      * Input from anyone in the room:
      *   { type: 'skipIntro' } the host skips the intro.
+     *   { type: 'next', round } the host ends the reveal's discussion early.
      *   { type: 'place', round, position } a player's marker so far (0-100), during the lock-in.
      *   { type: 'submit', round, position, snapshot } at the buzzer: the final position (or none) and a headshot
      *     data: URL (or null: no camera).
@@ -216,9 +217,17 @@
     input(id, msg) {
       if (!msg || typeof msg !== 'object' || !this.started) return false;
       if (msg.type === 'skipIntro') return this.skipIntro(id);
+      if (msg.type === 'next') return this.next(id, msg);
       if (msg.type === 'place') return this.place(id, msg);
       if (msg.type === 'submit') return this.submit(id, msg);
       return false;
+    }
+
+    next(id, msg) {
+      if (this.phase !== 'reveal' || id !== this.hostId) return false;
+      if (msg.round !== undefined && msg.round !== this.round) return false;
+      this.setPhase('leaderboard', LEADERBOARD_MS);
+      return true;
     }
 
     skipIntro(id) {
