@@ -66,7 +66,7 @@ body.in-game header { display: none; }
 header { text-align: center; margin-bottom: 22px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 #logo { line-height: 0; margin-bottom: 6px; }
 .logo-img { display: block; width: min(380px, 82vw); height: auto; }
-.subtitle { font-size: 15px; font-weight: 600; color: var(--muted); }
+.subtitle { font-size: 15px; font-weight: 600; color: #ecebe8; text-shadow: 0 2px 0 #000; }
 
 /* ---------- Panels and buttons ---------- */
 .card {
