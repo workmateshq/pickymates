@@ -85,8 +85,9 @@
 }
 .track:focus-visible { outline: 3px solid var(--gold); outline-offset: 5px; }
 .track .zone { position: absolute; top: 0; bottom: 0; }
-.zone-no { left: 0; width: 48%; border-radius: 999px 0 0 999px; background: linear-gradient(90deg, var(--red), color-mix(in srgb, var(--red) 35%, var(--panel))); }
-.zone-yes { right: 0; width: 48%; border-radius: 0 999px 999px 0; background: linear-gradient(90deg, color-mix(in srgb, var(--green) 35%, var(--panel)), var(--green)); }
+/* Each side warms towards a yellowy orange near the fence, rather than fading into murk */
+.zone-no { left: 0; width: 48%; border-radius: 999px 0 0 999px; background: linear-gradient(90deg, var(--red), color-mix(in srgb, var(--red) 70%, #e8a13a) 55%, color-mix(in srgb, #e8a13a 85%, var(--red))); }
+.zone-yes { right: 0; width: 48%; border-radius: 0 999px 999px 0; background: linear-gradient(90deg, color-mix(in srgb, #e0b43a 80%, var(--green)), color-mix(in srgb, var(--green) 70%, #d9b43a) 45%, var(--green)); }
 .zone-fence {
   left: 48%; width: 4%; display: grid; place-items: center;
   background: repeating-linear-gradient(45deg, var(--gold) 0 6px, var(--ink) 6px 12px);
