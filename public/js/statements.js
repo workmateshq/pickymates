@@ -172,7 +172,6 @@
     'Any meeting with more than eight people is a performance',
     'The person who brings the snacks has the most power in the office',
     'The quiet ones in the office are secretly the funniest',
-    'Your desk neighbour knows more about you than your family does',
     'It\'s fine to pretend your camera is broken',
     'Clapping at the end of a presentation is weird',
     'Everyone secretly enjoys a fire drill',
