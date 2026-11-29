@@ -193,7 +193,7 @@
 /* The host's countdown during discussion: "Continue 12", a pill in the clock's style */
 .continue-btn {
   height: 64px; padding: 0 22px 0 26px; border-radius: 999px; display: inline-flex; align-items: center; gap: 12px; cursor: pointer;
-  font-family: var(--ui); font-weight: 900; font-size: 20px; color: var(--ink); background: var(--gold); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); animation: continue-in 0.45s var(--spring) both;
+  font-family: var(--ui); font-weight: 900; font-size: 20px; color: var(--ink); background: var(--gold); border: 0; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); animation: continue-in 0.45s var(--spring) both;
   transition: transform 0.15s var(--ease), filter 0.15s;
 }
 .continue-btn b { font-family: var(--display); font-weight: 400; font-size: 24px; min-width: 1.6ch; text-align: center; font-variant-numeric: tabular-nums; }
