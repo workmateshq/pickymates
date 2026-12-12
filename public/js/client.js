@@ -646,7 +646,7 @@
     const elapsed = Math.max(0, (net.hostNow() - started) / 1000);
     const total = Math.max(0.1, p.phaseMs / 1000);
     const def = introFor(p.mode);
-    $('intro-kicker').textContent = `How to play: ${def.title}`;
+    $('intro-kicker').textContent = 'How To Play';
     $('intro-rules').innerHTML = def.rules.map(([at, text]) => `<li style="animation-delay:${Math.max(0, at - elapsed).toFixed(2)}s">${esc(text)}</li>`).join('');
     $('intro-cta').textContent = def.cta[1];
     $('intro-cta').style.animationDelay = `${Math.max(0, def.cta[0] - elapsed).toFixed(2)}s`;
